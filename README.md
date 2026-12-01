@@ -56,10 +56,15 @@ npm run dev
 ```
 App URL: `http://localhost:5175`
 
-### 3. Or Run API + PostgreSQL 16 with Docker
+### 3. Or Run Full Stack (Web + API + PostgreSQL 16) with Docker / Podman
 ```bash
+cp .env.example .env
+# Edit .env with your own POSTGRES_PASSWORD and JWT_KEY (min 32 chars)
 docker compose up --build
+# Or with Podman:
+podman compose up --build
 ```
+Web UI: `http://localhost:8080` · API: `http://localhost:5088`
 
 ---
 
