@@ -9,6 +9,23 @@ public class NexusFlowDbContext : DbContext
     {
     }
 
+    public bool IsAuditSuspended { get; private set; }
+
+    /// <summary>
+    /// Temporarily suspends automatic AuditSaveChangesInterceptor logging for multi-step internal writes.
+    /// </summary>
+    public IDisposable SuspendAudit()
+    {
+        var previous = IsAuditSuspended;
+        IsAuditSuspended = true;
+        return new AuditSuspensionScope(this, previous);
+    }
+
+    private sealed class AuditSuspensionScope(NexusFlowDbContext db, bool previous) : IDisposable
+    {
+        public void Dispose() => db.IsAuditSuspended = previous;
+    }
+
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();

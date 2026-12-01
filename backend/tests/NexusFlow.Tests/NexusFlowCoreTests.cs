@@ -27,6 +27,7 @@ public class NexusFlowCoreTests
             .Options;
 
         var db = new NexusFlowDbContext(options);
+        await DatabaseInitializer.EnsureSchemaAsync(db);
         await DataSeeder.SeedAsync(db);
         return (db, conn);
     }
@@ -255,12 +256,11 @@ public class NexusFlowCoreTests
         Assert.Equal(401000m, report.TotalLocalDebit);
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task PostgreSql_OptionalIntegration_MigratesAndSeedsAndQueriesLedger()
     {
         var pgConn = Environment.GetEnvironmentVariable("NEXUSFLOW_PG_TEST_CONNECTION");
-        if (string.IsNullOrWhiteSpace(pgConn))
-            return;
+        Skip.If(string.IsNullOrWhiteSpace(pgConn), "NEXUSFLOW_PG_TEST_CONNECTION is not set.");
 
         var interceptor = new AuditSaveChangesInterceptor(new HttpContextAccessor());
         var options = new DbContextOptionsBuilder<NexusFlowDbContext>()
@@ -269,6 +269,7 @@ public class NexusFlowCoreTests
             .Options;
 
         await using var db = new NexusFlowDbContext(options);
+        await DatabaseInitializer.EnsureSchemaAsync(db);
         await DataSeeder.SeedAsync(db);
 
         var service = new LedgerService(db);
@@ -277,5 +278,29 @@ public class NexusFlowCoreTests
 
         Assert.Equal(1, report.TotalAccounts);
         Assert.True(report.TotalDetailCount >= 3);
+    }
+
+    [Fact]
+    public async Task WorkOrder_Create_WritesSingleAddedAuditLog_WithoutTmpOrderNo()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var speaker = await db.BomItems.FirstAsync(i => i.ItemCode == "NX-SPK-PRO");
+        var service = new BomService(db, new HttpContextAccessor());
+
+        var created = await service.CreateWorkOrderAsync(
+            new CreateWorkOrderRequest(speaker.Id, 40m, new DateTime(2026, 12, 1), "Audit check"));
+
+        var logs = await db.AuditLogs
+            .Where(a => a.EntityName == "WorkOrder" && a.EntityKey == created.Id.ToString())
+            .ToListAsync();
+
+        Assert.Single(logs);
+        Assert.Equal("Added", logs[0].Action);
+        Assert.Contains(created.OrderNo, logs[0].NewValuesJson);
+        Assert.DoesNotContain("TMP-", logs[0].NewValuesJson);
+        Assert.DoesNotContain("TMP-", logs[0].Summary);
     }
 }

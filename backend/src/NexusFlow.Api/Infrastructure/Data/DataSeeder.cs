@@ -12,15 +12,6 @@ public static class DataSeeder
 {
     public static async Task SeedAsync(NexusFlowDbContext db)
     {
-        if (db.Database.IsNpgsql())
-        {
-            await db.Database.MigrateAsync();
-        }
-        else
-        {
-            await db.Database.EnsureCreatedAsync();
-        }
-
         if (await db.Roles.AnyAsync())
             return;
 
@@ -142,9 +133,9 @@ public static class DataSeeder
         );
 
         db.WorkOrders.AddRange(
-            new WorkOrder { OrderNo = "WO-202611-001", BomItemId = speakerPro.Id, PlannedQty = 120, Status = "Released", PlannedDate = new DateTime(2026, 11, 25, 0, 0, 0, DateTimeKind.Utc), Notes = "Q4 Retail Batch — Split into 2 full batches + 20 PCS tail batch" },
-            new WorkOrder { OrderNo = "WO-202611-002", BomItemId = hubMini.Id, PlannedQty = 250, Status = "Planned", PlannedDate = new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc), Notes = "Enterprise IoT Pilot Rollout" },
-            new WorkOrder { OrderNo = "WO-202612-001", BomItemId = speakerPro.Id, PlannedQty = 50, Status = "Completed", PlannedDate = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), Notes = "Standard single-batch build" }
+            new WorkOrder { OrderNo = "WO-202611-0001", BomItemId = speakerPro.Id, PlannedQty = 120, Status = "Released", PlannedDate = new DateTime(2026, 11, 25, 0, 0, 0, DateTimeKind.Utc), Notes = "Q4 Retail Batch — Split into 2 full batches + 20 PCS tail batch" },
+            new WorkOrder { OrderNo = "WO-202611-0002", BomItemId = hubMini.Id, PlannedQty = 250, Status = "Planned", PlannedDate = new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc), Notes = "Enterprise IoT Pilot Rollout" },
+            new WorkOrder { OrderNo = "WO-202612-0003", BomItemId = speakerPro.Id, PlannedQty = 50, Status = "Completed", PlannedDate = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), Notes = "Standard single-batch build" }
         );
 
         var accounts = new List<LedgerAccount>

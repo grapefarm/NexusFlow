@@ -99,6 +99,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<NexusFlowDbContext>();
+    await DatabaseInitializer.EnsureSchemaAsync(db);
     await DataSeeder.SeedAsync(db);
 }
 

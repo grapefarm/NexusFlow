@@ -8,10 +8,12 @@ namespace NexusFlow.Api.Services;
 public class BomService
 {
     private readonly NexusFlowDbContext _db;
+    private readonly IHttpContextAccessor? _httpContextAccessor;
 
-    public BomService(NexusFlowDbContext db)
+    public BomService(NexusFlowDbContext db, IHttpContextAccessor? httpContextAccessor = null)
     {
         _db = db;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task<List<BomItemDto>> GetFinishedItemsAsync()
@@ -161,8 +163,8 @@ public class BomService
 
         await using var tx = await _db.Database.BeginTransactionAsync();
 
-        // Insert with a temporary unique OrderNo first so concurrent requests do not collide on the Unique Index,
-        // then assign the globally monotonic WO-{yyyyMM}-{Id:D4} sequence using the DB-generated primary key.
+        // Suspend automatic auditing during the two-step OrderNo assignment so no temporary placeholder
+        // leaks into AuditLogs, then record a single clean Added audit entry with the final OrderNo.
         var entity = new WorkOrder
         {
             OrderNo = $"TMP-{Guid.NewGuid():N}"[..20],
@@ -172,10 +174,30 @@ public class BomService
             PlannedDate = DateTime.SpecifyKind(req.PlannedDate.Date, DateTimeKind.Utc),
             Notes = req.Notes.Trim()
         };
-        _db.WorkOrders.Add(entity);
-        await _db.SaveChangesAsync();
 
-        entity.OrderNo = $"WO-{DateTime.UtcNow:yyyyMM}-{entity.Id:D4}";
+        using (_db.SuspendAudit())
+        {
+            _db.WorkOrders.Add(entity);
+            await _db.SaveChangesAsync();
+
+            entity.OrderNo = $"WO-{DateTime.UtcNow:yyyyMM}-{entity.Id:D4}";
+            await _db.SaveChangesAsync();
+        }
+
+        var actor = AuditSaveChangesInterceptor.ResolveActor(_httpContextAccessor);
+        _db.AuditLogs.Add(AuditSaveChangesInterceptor.CreateManualAddedLog(
+            actor,
+            nameof(WorkOrder),
+            entity.Id.ToString(),
+            new Dictionary<string, object?>
+            {
+                [nameof(WorkOrder.OrderNo)] = entity.OrderNo,
+                [nameof(WorkOrder.BomItemId)] = entity.BomItemId,
+                [nameof(WorkOrder.PlannedQty)] = entity.PlannedQty,
+                [nameof(WorkOrder.Status)] = entity.Status,
+                [nameof(WorkOrder.PlannedDate)] = entity.PlannedDate,
+                [nameof(WorkOrder.Notes)] = entity.Notes
+            }));
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
 

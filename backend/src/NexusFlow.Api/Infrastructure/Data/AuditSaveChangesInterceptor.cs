@@ -47,13 +47,36 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
+    public static string ResolveActor(IHttpContextAccessor? accessor)
+        => accessor?.HttpContext?.User?.FindFirstValue(ClaimTypes.Name)
+           ?? accessor?.HttpContext?.User?.Identity?.Name
+           ?? "system";
+
+    public static AuditLog CreateManualAddedLog(
+        string actor,
+        string entityName,
+        string entityKey,
+        Dictionary<string, object?> newValues)
+    {
+        return new AuditLog
+        {
+            TimestampUtc = DateTime.UtcNow,
+            ActorUsername = actor,
+            Action = "Added",
+            EntityName = entityName,
+            EntityKey = entityKey,
+            OldValuesJson = null,
+            NewValuesJson = JsonSerializer.Serialize(newValues, JsonOptions),
+            Summary = $"{actor} added {entityName} ({entityKey})"
+        };
+    }
+
     private void AppendAuditLogs(DbContext? context)
     {
         if (context is null) return;
+        if (context is NexusFlowDbContext nexusDb && nexusDb.IsAuditSuspended) return;
 
-        var actor = _httpContextAccessor.HttpContext?.User?.FindFirstValue(ClaimTypes.Name)
-                    ?? _httpContextAccessor.HttpContext?.User?.Identity?.Name
-                    ?? "system";
+        var actor = ResolveActor(_httpContextAccessor);
 
         var entries = context.ChangeTracker
             .Entries<IAuditableEntity>()
