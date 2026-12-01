@@ -1,0 +1,51 @@
+# ==========================================
+# NexusFlow Security-Hardened .gitignore
+# ==========================================
+
+# Local Secrets & Environment Overrides (NEVER commit)
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.Secrets.json
+appsettings.Local.json
+appsettings.*.Local.json
+appsettings.Development.json
+appsettings.Production.json
+
+# Certificates, Private Keys & DB Backups
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+*.bak
+*.mdf
+*.ldf
+*.dmp
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+npm-debug.log*
+
+# IDE / OS
+.vs/
+.idea/
+.DS_Store
+Thumbs.db

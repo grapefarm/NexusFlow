@@ -1,0 +1,55 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using NexusFlow.Api.DTOs;
+using NexusFlow.Api.Services;
+
+namespace NexusFlow.Api.Controllers;
+
+[Authorize]
+[ApiController]
+[Route("api/[controller]")]
+public class BomController : ControllerBase
+{
+    private readonly BomService _bomService;
+
+    public BomController(BomService bomService)
+    {
+        _bomService = bomService;
+    }
+
+    [HttpGet("items")]
+    public async Task<IActionResult> GetFinishedItems()
+    {
+        var items = await _bomService.GetFinishedItemsAsync();
+        return Ok(items);
+    }
+
+    [HttpGet("explode/{itemId:int}")]
+    public async Task<ActionResult<BomExplosionResponse>> ExplodeBom(int itemId, [FromQuery] decimal qty = 100)
+    {
+        var result = await _bomService.ExplodeBomAsync(itemId, qty);
+        if (result is null) return NotFound();
+        return Ok(result);
+    }
+
+    [HttpGet("work-orders")]
+    public async Task<ActionResult<List<WorkOrderDto>>> GetWorkOrders()
+    {
+        return Ok(await _bomService.GetWorkOrdersAsync());
+    }
+
+    [HttpPost("work-orders")]
+    public async Task<ActionResult<WorkOrderDto>> CreateWorkOrder([FromBody] CreateWorkOrderRequest req)
+    {
+        var created = await _bomService.CreateWorkOrderAsync(req);
+        return Ok(created);
+    }
+
+    [HttpPatch("work-orders/{id:int}/advance")]
+    public async Task<ActionResult<WorkOrderDto>> AdvanceWorkOrder(int id)
+    {
+        var updated = await _bomService.AdvanceWorkOrderStatusAsync(id);
+        if (updated is null) return NotFound();
+        return Ok(updated);
+    }
+}

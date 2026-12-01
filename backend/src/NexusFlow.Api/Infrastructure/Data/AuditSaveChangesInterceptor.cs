@@ -1,0 +1,118 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using NexusFlow.Api.Domain.Common;
+using NexusFlow.Api.Domain.Entities;
+
+namespace NexusFlow.Api.Infrastructure.Data;
+
+/// <summary>
+/// Intercepts EF Core SaveChanges calls to automatically persist field-level audit diffs
+/// for all entities implementing <see cref="IAuditableEntity"/>.
+/// </summary>
+public class AuditSaveChangesInterceptor : SaveChangesInterceptor
+{
+    private static readonly HashSet<string> SensitiveFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "PasswordHash"
+    };
+
+    private readonly IHttpContextAccessor _httpContextAccessor;
+
+    public AuditSaveChangesInterceptor(IHttpContextAccessor httpContextAccessor)
+    {
+        _httpContextAccessor = httpContextAccessor;
+    }
+
+    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    {
+        AppendAuditLogs(eventData.Context);
+        return base.SavingChanges(eventData, result);
+    }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        AppendAuditLogs(eventData.Context);
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    private void AppendAuditLogs(DbContext? context)
+    {
+        if (context is null) return;
+
+        var actor = _httpContextAccessor.HttpContext?.User?.FindFirstValue(ClaimTypes.Name)
+                    ?? _httpContextAccessor.HttpContext?.User?.Identity?.Name
+                    ?? "system";
+
+        var entries = context.ChangeTracker
+            .Entries<IAuditableEntity>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .ToList();
+
+        if (entries.Count == 0) return;
+
+        var auditLogs = new List<AuditLog>(entries.Count);
+        var now = DateTime.UtcNow;
+
+        foreach (var entry in entries)
+        {
+            var entityName = entry.Metadata.ClrType.Name;
+            var key = BuildEntityKey(entry);
+            var oldValues = new Dictionary<string, object?>();
+            var newValues = new Dictionary<string, object?>();
+
+            foreach (var prop in entry.Properties)
+            {
+                if (prop.Metadata.IsPrimaryKey() || SensitiveFields.Contains(prop.Metadata.Name))
+                    continue;
+
+                if (entry.State == EntityState.Added)
+                {
+                    newValues[prop.Metadata.Name] = prop.CurrentValue;
+                }
+                else if (entry.State == EntityState.Deleted)
+                {
+                    oldValues[prop.Metadata.Name] = prop.OriginalValue;
+                }
+                else if (entry.State == EntityState.Modified && prop.IsModified)
+                {
+                    oldValues[prop.Metadata.Name] = prop.OriginalValue;
+                    newValues[prop.Metadata.Name] = prop.CurrentValue;
+                }
+            }
+
+            if (entry.State == EntityState.Modified && newValues.Count == 0)
+                continue;
+
+            var action = entry.State.ToString();
+            auditLogs.Add(new AuditLog
+            {
+                TimestampUtc = now,
+                ActorUsername = actor,
+                Action = action,
+                EntityName = entityName,
+                EntityKey = key,
+                OldValuesJson = oldValues.Count > 0 ? JsonSerializer.Serialize(oldValues) : null,
+                NewValuesJson = newValues.Count > 0 ? JsonSerializer.Serialize(newValues) : null,
+                Summary = $"{actor} {action.ToLowerInvariant()} {entityName} ({key})"
+            });
+        }
+
+        if (auditLogs.Count > 0)
+        {
+            context.Set<AuditLog>().AddRange(auditLogs);
+        }
+    }
+
+    private static string BuildEntityKey(EntityEntry<IAuditableEntity> entry)
+    {
+        var pkProps = entry.Properties.Where(p => p.Metadata.IsPrimaryKey()).ToList();
+        if (pkProps.Count == 0) return "N/A";
+        return string.Join(",", pkProps.Select(p => $"{p.Metadata.Name}={p.CurrentValue ?? p.OriginalValue}"));
+    }
+}

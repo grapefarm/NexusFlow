@@ -1,0 +1,203 @@
+using Microsoft.EntityFrameworkCore;
+using NexusFlow.Api.Domain.Entities;
+using NexusFlow.Api.DTOs;
+using NexusFlow.Api.Infrastructure.Data;
+
+namespace NexusFlow.Api.Services;
+
+public class BomService
+{
+    private readonly NexusFlowDbContext _db;
+
+    public BomService(NexusFlowDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<List<BomItem>> GetFinishedItemsAsync()
+    {
+        return await _db.BomItems
+            .AsNoTracking()
+            .Where(i => i.ItemType == "Finished")
+            .OrderBy(i => i.ItemCode)
+            .ToListAsync();
+    }
+
+    public async Task<BomExplosionResponse?> ExplodeBomAsync(int rootItemId, decimal plannedQty)
+    {
+        if (plannedQty <= 0) plannedQty = 1;
+
+        var items = await _db.BomItems.AsNoTracking().ToDictionaryAsync(i => i.Id);
+        if (!items.TryGetValue(rootItemId, out var root))
+            return null;
+
+        var components = await _db.BomComponents
+            .AsNoTracking()
+            .OrderBy(c => c.Sequence)
+            .ToListAsync();
+
+        var childrenMap = components
+            .GroupBy(c => c.ParentItemId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var stdBatch = root.StandardBatchSize <= 0 ? 1m : root.StandardBatchSize;
+        var fullBatches = (int)Math.Floor(plannedQty / stdBatch);
+        var tailQty = plannedQty - fullBatches * stdBatch;
+        var tailRatio = tailQty / stdBatch;
+        var totalBatchFactor = plannedQty / stdBatch;
+
+        var materialAggregator = new Dictionary<string, (string Name, string Unit, decimal PerBatchWithScrap, decimal UnitCost)>();
+        var visited = new HashSet<int>();
+
+        BomTreeNodeDto BuildNode(BomItem current, decimal qtyPerBatch, decimal scrapPct, decimal factor, int level)
+        {
+            var effectivePerBatch = qtyPerBatch * (1m + scrapPct / 100m);
+            var reqQty = Math.Round(effectivePerBatch * factor, 4);
+            var childLinks = visited.Add(current.Id) && childrenMap.TryGetValue(current.Id, out var list)
+                ? list
+                : new List<BomComponent>();
+
+            var childNodes = new List<BomTreeNodeDto>();
+            foreach (var link in childLinks)
+            {
+                if (!items.TryGetValue(link.ChildItemId, out var childItem)) continue;
+                var childBatchScale = current.StandardBatchSize <= 0 ? 1m : effectivePerBatch / current.StandardBatchSize;
+                childNodes.Add(BuildNode(childItem, link.QuantityPerBatch * childBatchScale, link.ScrapRatePercent, factor, level + 1));
+            }
+            visited.Remove(current.Id);
+
+            if (childNodes.Count == 0 && level > 0)
+            {
+                if (materialAggregator.TryGetValue(current.ItemCode, out var existing))
+                {
+                    materialAggregator[current.ItemCode] = (existing.Name, existing.Unit, existing.PerBatchWithScrap + effectivePerBatch, current.UnitCost);
+                }
+                else
+                {
+                    materialAggregator[current.ItemCode] = (current.ItemName, current.Unit, effectivePerBatch, current.UnitCost);
+                }
+            }
+
+            var nodeCost = childNodes.Count > 0
+                ? Math.Round(childNodes.Sum(c => c.EstimatedCost), 2)
+                : Math.Round(reqQty * current.UnitCost, 2);
+
+            return new BomTreeNodeDto(
+                current.Id,
+                current.ItemCode,
+                current.ItemName,
+                current.Specification,
+                current.ItemType,
+                current.Unit,
+                Math.Round(qtyPerBatch, 4),
+                scrapPct,
+                level == 0 ? plannedQty : reqQty,
+                nodeCost,
+                level,
+                childNodes
+            );
+        }
+
+        var tree = BuildNode(root, stdBatch, 0m, totalBatchFactor, 0);
+
+        var flattened = materialAggregator
+            .OrderBy(kv => kv.Key)
+            .Select(kv =>
+            {
+                var fullQty = Math.Round(kv.Value.PerBatchWithScrap * fullBatches, 4);
+                var tailBatchQty = Math.Round(kv.Value.PerBatchWithScrap * tailRatio, 4);
+                var totalQty = fullQty + tailBatchQty;
+                var cost = Math.Round(totalQty * kv.Value.UnitCost, 2);
+                return new BatchRequirementDto(kv.Key, kv.Value.Name, kv.Value.Unit, fullQty, tailBatchQty, totalQty, cost);
+            })
+            .ToList();
+
+        return new BomExplosionResponse(
+            tree,
+            plannedQty,
+            stdBatch,
+            fullBatches,
+            tailQty,
+            Math.Round(tailRatio, 4),
+            flattened,
+            Math.Round(flattened.Sum(m => m.TotalCost), 2)
+        );
+    }
+
+    public async Task<List<WorkOrderDto>> GetWorkOrdersAsync()
+    {
+        return await _db.WorkOrders
+            .AsNoTracking()
+            .Include(w => w.BomItem)
+            .OrderByDescending(w => w.Id)
+            .Select(w => new WorkOrderDto(
+                w.Id,
+                w.OrderNo,
+                w.BomItemId,
+                w.BomItem.ItemCode,
+                w.BomItem.ItemName,
+                w.PlannedQty,
+                w.Status,
+                w.PlannedDate,
+                w.Notes
+            ))
+            .ToListAsync();
+    }
+
+    public async Task<WorkOrderDto> CreateWorkOrderAsync(CreateWorkOrderRequest req)
+    {
+        var item = await _db.BomItems.FindAsync(req.BomItemId)
+            ?? throw new InvalidOperationException("Selected BOM item does not exist.");
+
+        var count = await _db.WorkOrders.CountAsync() + 1;
+        var entity = new WorkOrder
+        {
+            OrderNo = $"WO-{DateTime.UtcNow:yyyyMM}-{count:D3}",
+            BomItemId = req.BomItemId,
+            PlannedQty = req.PlannedQty,
+            Status = "Planned",
+            PlannedDate = req.PlannedDate.Date,
+            Notes = req.Notes.Trim()
+        };
+        _db.WorkOrders.Add(entity);
+        await _db.SaveChangesAsync();
+
+        return new WorkOrderDto(
+            entity.Id,
+            entity.OrderNo,
+            entity.BomItemId,
+            item.ItemCode,
+            item.ItemName,
+            entity.PlannedQty,
+            entity.Status,
+            entity.PlannedDate,
+            entity.Notes
+        );
+    }
+
+    public async Task<WorkOrderDto?> AdvanceWorkOrderStatusAsync(int id)
+    {
+        var entity = await _db.WorkOrders.Include(w => w.BomItem).FirstOrDefaultAsync(w => w.Id == id);
+        if (entity is null) return null;
+
+        entity.Status = entity.Status switch
+        {
+            "Planned" => "Released",
+            "Released" => "Completed",
+            _ => "Planned"
+        };
+        await _db.SaveChangesAsync();
+
+        return new WorkOrderDto(
+            entity.Id,
+            entity.OrderNo,
+            entity.BomItemId,
+            entity.BomItem.ItemCode,
+            entity.BomItem.ItemName,
+            entity.PlannedQty,
+            entity.Status,
+            entity.PlannedDate,
+            entity.Notes
+        );
+    }
+}
