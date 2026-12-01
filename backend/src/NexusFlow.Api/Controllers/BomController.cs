@@ -48,7 +48,9 @@ public class BomController : ControllerBase
     [HttpPatch("work-orders/{id:int}/advance")]
     public async Task<ActionResult<WorkOrderDto>> AdvanceWorkOrder(int id)
     {
-        var updated = await _bomService.AdvanceWorkOrderStatusAsync(id);
+        var (updated, isCompletedConflict) = await _bomService.AdvanceWorkOrderStatusAsync(id);
+        if (isCompletedConflict)
+            return Conflict(new { message = "Completed work order cannot be advanced." });
         if (updated is null) return NotFound();
         return Ok(updated);
     }

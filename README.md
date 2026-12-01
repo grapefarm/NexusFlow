@@ -1,6 +1,6 @@
 # NexusFlow — Enterprise Operations & Manufacturing Portal
 
-An enterprise-grade, full-stack **Operations, Manufacturing (BOM/MRP), Financial Ledger, and RBAC Audit Platform** built with **.NET 8**, **Entity Framework Core**, **PostgreSQL / SQLite**, and **React + TypeScript + MUI**.
+A full-stack **Operations, Manufacturing (BOM/MRP), Financial Ledger, and RBAC Audit Platform** built with **.NET 8**, **Entity Framework Core**, **PostgreSQL / SQLite**, and **React + TypeScript + MUI**.
 
 > **Portfolio Highlight:** Designed for zero-friction evaluation — runs out-of-the-box with an automatic idempotent `DataSeeder` (realistic anonymized hardware manufacturing & financial dataset) and supports both **PostgreSQL (via Docker Compose)** and **zero-setup local SQLite**.
 
@@ -18,15 +18,15 @@ flowchart LR
 
 ## Key Features
 
-1. **Zero-Trust RBAC & Personalizable Dashboard**
-   - PBKDF2 password hashing + JWT Bearer authentication with role-based menu filtering (`ADMIN`, `PLANNER`, `FINANCE`).
+1. **JWT + Role-Based Access Control (RBAC) & Personalizable Dashboard**
+   - PBKDF2 password hashing + JWT Bearer authentication with role-based endpoint & menu authorization (`ADMIN`, `PLANNER`, `FINANCE`).
    - One-click Demo role switchers on the login page (`Demo@1234`).
-   - User-persisted quick-launch shortcuts & live Role Access Matrix editor.
+   - User-persisted quick-launch shortcuts & live Role Access Matrix editor (`ADMIN` is protected from removing its own `RBAC_ADMIN` permission).
 
 2. **Multi-Level BOM Explorer & Batch Material Calculator**
    - Recursive multi-level BOM tree explosion (`Finished -> SubAssembly -> RawMaterial`) with scrap-rate calculation.
    - Splits planned production quantities into **Full Batches** and **Tail Batch Ratios** (`e.g., 120 PCS = 2 x 50 + 20 (0.4x)`).
-   - Live Work Order creation and status lifecycle transitions (`Planned -> Released -> Completed`).
+   - Live Work Order creation (`WO-{yyyyMM}-{Id:D4}` using a globally monotonic DB identity sequence inside a transaction) and status lifecycle transitions (`Planned -> Released -> Completed`; advancing a `Completed` order returns `409 Conflict`).
 
 3. **High-Density General Ledger (R03) & Native Excel Export**
    - Opening balance calculation, running balance with `DR`/`CR` indicators, optional multi-currency columns, and sticky table columns.
@@ -46,7 +46,12 @@ cd backend
 dotnet test
 dotnet run --project src/NexusFlow.Api
 ```
-Swagger UI: `http://localhost:5088/swagger`
+Swagger UI (Development only): `http://localhost:5088/swagger`
+
+> **Note on Database Schema & Migrations:**
+> - **PostgreSQL** (`DatabaseProvider=PostgreSQL`) uses EF Core Migrations (`MigrateAsync()`) in `backend/src/NexusFlow.Api/Migrations`.
+> - **SQLite** (local dev & tests) uses `EnsureCreatedAsync()` for zero-setup startup. If you pull schema updates and already have a local `nexusflow.db` file, delete `nexusflow.db` before restarting so it is recreated cleanly.
+> - **Optional PostgreSQL Integration Test:** Set `NEXUSFLOW_PG_TEST_CONNECTION` to a PostgreSQL connection string and run `dotnet test` to verify migrations, seeding, and ledger queries against PostgreSQL (skipped automatically when unset).
 
 ### 2. Start Frontend (React + Vite)
 ```bash
@@ -75,3 +80,11 @@ Web UI: `http://localhost:8080` · API: `http://localhost:5088`
 | System Administrator | `demo.admin` | `Demo@1234` | Full access (Dashboard, BOM, Ledger, Audit, RBAC) |
 | Production Planner | `demo.planner` | `Demo@1234` | Dashboard, BOM & Batch Planner |
 | Financial Analyst | `demo.finance` | `Demo@1234` | Dashboard, General Ledger & Excel Export |
+
+---
+
+## Known Limitations / Roadmap
+
+- **Dynamic Nested Menu Tree**: Current navigation renders a flat role-filtered menu list (`MenuItem` items); hierarchical parent/child menu nesting is planned.
+- **Draggable Dashboard Widgets**: Quick-launch shortcuts can be added/removed per user, while drag-and-drop card reordering on the Dashboard is not yet implemented.
+- **Frontend Dependency Audit (`npm audit`)**: Several transitive dev/build dependency advisories remain un-upgraded in `package-lock.json` and will be addressed in a dedicated dependency maintenance pass.

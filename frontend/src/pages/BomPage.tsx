@@ -283,8 +283,13 @@ export const BomPage: React.FC = () => {
                   </TableCell>
                   <TableCell>{wo.notes}</TableCell>
                   <TableCell align="right">
-                    <Button size="small" onClick={() => handleAdvanceStatus(wo.id)} sx={{ textTransform: 'none' }}>
-                      Advance Status
+                    <Button
+                      size="small"
+                      disabled={wo.status === 'Completed'}
+                      onClick={() => handleAdvanceStatus(wo.id)}
+                      sx={{ textTransform: 'none' }}
+                    >
+                      {wo.status === 'Completed' ? 'Completed' : 'Advance Status'}
                     </Button>
                   </TableCell>
                 </TableRow>

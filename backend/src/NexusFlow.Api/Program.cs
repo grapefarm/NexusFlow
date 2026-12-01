@@ -60,7 +60,7 @@ builder.Services.AddSingleton<IConfigureOptions<JwtBearerOptions>>(sp =>
 
 builder.Services.AddAuthorization();
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-    ?? new[] { "http://localhost:5175", "http://localhost:8080" };
+    ?? new[] { "http://localhost:5175", "http://127.0.0.1:5175", "http://localhost:8080", "http://127.0.0.1:8080" };
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>

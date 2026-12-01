@@ -49,7 +49,19 @@ public class RbacController : ControllerBase
         var role = await _db.Roles.FindAsync(id);
         if (role is null) return NotFound();
 
-        role.AllowedMenuCodesCsv = string.Join(",", req.AllowedMenuCodes.Distinct(StringComparer.OrdinalIgnoreCase));
+        var normalizedMenus = req.AllowedMenuCodes
+            .Select(c => c.Trim().ToUpperInvariant())
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (role.Code.Equals("ADMIN", StringComparison.OrdinalIgnoreCase) &&
+            !normalizedMenus.Contains("RBAC_ADMIN", StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { message = "ADMIN role must retain RBAC_ADMIN permission." });
+        }
+
+        role.AllowedMenuCodesCsv = string.Join(",", normalizedMenus);
         await _db.SaveChangesAsync();
 
         return Ok(new RoleDto(
@@ -57,7 +69,7 @@ public class RbacController : ControllerBase
             role.Code,
             role.Name,
             role.Description,
-            req.AllowedMenuCodes
+            normalizedMenus
         ));
     }
 }

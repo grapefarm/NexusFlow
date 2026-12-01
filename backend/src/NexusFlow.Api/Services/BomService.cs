@@ -159,10 +159,13 @@ public class BomService
         var item = await _db.BomItems.FindAsync(req.BomItemId)
             ?? throw new InvalidOperationException("Selected BOM item does not exist.");
 
-        var count = await _db.WorkOrders.CountAsync() + 1;
+        await using var tx = await _db.Database.BeginTransactionAsync();
+
+        // Insert with a temporary unique OrderNo first so concurrent requests do not collide on the Unique Index,
+        // then assign the globally monotonic WO-{yyyyMM}-{Id:D4} sequence using the DB-generated primary key.
         var entity = new WorkOrder
         {
-            OrderNo = $"WO-{DateTime.UtcNow:yyyyMM}-{count:D3}",
+            OrderNo = $"TMP-{Guid.NewGuid():N}"[..20],
             BomItemId = req.BomItemId,
             PlannedQty = req.PlannedQty,
             Status = "Planned",
@@ -171,6 +174,10 @@ public class BomService
         };
         _db.WorkOrders.Add(entity);
         await _db.SaveChangesAsync();
+
+        entity.OrderNo = $"WO-{DateTime.UtcNow:yyyyMM}-{entity.Id:D4}";
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
 
         return new WorkOrderDto(
             entity.Id,
@@ -185,20 +192,23 @@ public class BomService
         );
     }
 
-    public async Task<WorkOrderDto?> AdvanceWorkOrderStatusAsync(int id)
+    public async Task<(WorkOrderDto? WorkOrder, bool IsCompletedConflict)> AdvanceWorkOrderStatusAsync(int id)
     {
         var entity = await _db.WorkOrders.Include(w => w.BomItem).FirstOrDefaultAsync(w => w.Id == id);
-        if (entity is null) return null;
+        if (entity is null) return (null, false);
+
+        if (entity.Status == "Completed")
+            return (null, true);
 
         entity.Status = entity.Status switch
         {
             "Planned" => "Released",
             "Released" => "Completed",
-            _ => "Planned"
+            _ => throw new InvalidOperationException($"Unsupported work order status: {entity.Status}")
         };
         await _db.SaveChangesAsync();
 
-        return new WorkOrderDto(
+        var dto = new WorkOrderDto(
             entity.Id,
             entity.OrderNo,
             entity.BomItemId,
@@ -209,5 +219,6 @@ public class BomService
             entity.PlannedDate,
             entity.Notes
         );
+        return (dto, false);
     }
 }

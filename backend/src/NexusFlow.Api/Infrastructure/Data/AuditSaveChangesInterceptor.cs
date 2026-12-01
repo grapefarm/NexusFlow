@@ -84,7 +84,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
                     {
                         passwordChanged = true;
                         oldValues["Password"] = "[REDACTED]";
-                        newValues["Password"] = "密碼已變更";
+                        newValues["Password"] = "Password changed (masked)";
                     }
                     continue;
                 }
@@ -109,7 +109,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 
             var action = entry.State.ToString();
             var summaryText = passwordChanged && newValues.Count == 1
-                ? $"{actor} 密碼已變更 {entityName} ({key})"
+                ? $"{actor} Password changed (masked) on {entityName} ({key})"
                 : $"{actor} {action.ToLowerInvariant()} {entityName} ({key})";
 
             auditLogs.Add(new AuditLog

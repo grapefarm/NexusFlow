@@ -110,8 +110,8 @@ public class NexusFlowCoreTests
         var latestAudit = await db.AuditLogs.OrderByDescending(a => a.Id).FirstAsync();
         Assert.Equal("Modified", latestAudit.Action);
         Assert.Equal("User", latestAudit.EntityName);
-        Assert.Contains("密碼已變更", latestAudit.Summary);
-        Assert.Contains("密碼已變更", latestAudit.NewValuesJson);
+        Assert.Contains("Password changed (masked)", latestAudit.Summary);
+        Assert.Contains("Password changed (masked)", latestAudit.NewValuesJson);
         Assert.DoesNotContain(newHash, latestAudit.NewValuesJson);
     }
 
@@ -152,5 +152,130 @@ public class NexusFlowCoreTests
 
         var adminAuditRes = await client.GetAsync("/api/audit-logs");
         Assert.Equal(HttpStatusCode.OK, adminAuditRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task WorkOrder_Lifecycle_StopsAtCompletedWith409_AndUsesIdBasedOrderNo()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        var plannerLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.planner", "Demo@1234"));
+        plannerLogin.EnsureSuccessStatusCode();
+        var plannerAuth = await plannerLogin.Content.ReadFromJsonAsync<LoginResponse>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", plannerAuth!.Token);
+
+        var items = await client.GetFromJsonAsync<List<BomItemDto>>("/api/bom/items");
+        Assert.NotNull(items);
+        var finishedItem = items!.First(i => i.ItemCode == "NX-SPK-PRO");
+
+        var createRes = await client.PostAsJsonAsync(
+            "/api/bom/work-orders",
+            new CreateWorkOrderRequest(finishedItem.Id, 50m, DateTime.UtcNow.Date, "Lifecycle test"));
+        createRes.EnsureSuccessStatusCode();
+        var created = await createRes.Content.ReadFromJsonAsync<WorkOrderDto>();
+        Assert.NotNull(created);
+        Assert.Equal($"WO-{DateTime.UtcNow:yyyyMM}-{created!.Id:D4}", created.OrderNo);
+        Assert.Equal("Planned", created.Status);
+
+        var relRes = await client.PatchAsync($"/api/bom/work-orders/{created.Id}/advance", null);
+        relRes.EnsureSuccessStatusCode();
+        var released = await relRes.Content.ReadFromJsonAsync<WorkOrderDto>();
+        Assert.Equal("Released", released!.Status);
+
+        var compRes = await client.PatchAsync($"/api/bom/work-orders/{created.Id}/advance", null);
+        compRes.EnsureSuccessStatusCode();
+        var completed = await compRes.Content.ReadFromJsonAsync<WorkOrderDto>();
+        Assert.Equal("Completed", completed!.Status);
+
+        var conflictRes = await client.PatchAsync($"/api/bom/work-orders/{created.Id}/advance", null);
+        Assert.Equal(HttpStatusCode.Conflict, conflictRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task Rbac_PreventsRemovingRbacAdminFromAdminRole()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        var adminLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.admin", "Demo@1234"));
+        adminLogin.EnsureSuccessStatusCode();
+        var adminAuth = await adminLogin.Content.ReadFromJsonAsync<LoginResponse>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminAuth!.Token);
+
+        var roles = await client.GetFromJsonAsync<List<RoleDto>>("/api/rbac/roles");
+        Assert.NotNull(roles);
+        var adminRole = roles!.First(r => r.Code == "ADMIN");
+
+        var badRes = await client.PutAsJsonAsync(
+            $"/api/rbac/roles/{adminRole.Id}/menus",
+            new UpdateRoleMenusRequest(new List<string> { "DASHBOARD", "BOM_EXPLORER" }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, badRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task LedgerQuery_IncludesEntriesWithTimeOnDateTo_AndExcludesNextDay()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        db.LedgerEntries.Add(new NexusFlow.Api.Domain.Entities.LedgerEntry
+        {
+            AccountNo = "1102",
+            VoucherDate = new DateTime(2026, 11, 30, 23, 59, 59, DateTimeKind.Utc),
+            VoucherNo = "JV-202611-999",
+            Summary = "End-of-day cutoff entry",
+            Currency = "TWD",
+            ForeignDebit = 1000m,
+            ForeignCredit = 0m,
+            LocalDebit = 1000m,
+            LocalCredit = 0m
+        });
+        db.LedgerEntries.Add(new NexusFlow.Api.Domain.Entities.LedgerEntry
+        {
+            AccountNo = "1102",
+            VoucherDate = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+            VoucherNo = "JV-202612-001",
+            Summary = "Next day entry",
+            Currency = "TWD",
+            ForeignDebit = 2000m,
+            ForeignCredit = 0m,
+            LocalDebit = 2000m,
+            LocalCredit = 0m
+        });
+        await db.SaveChangesAsync();
+
+        var service = new LedgerService(db);
+        var req = new LedgerQueryRequest("1102", "1102", new DateTime(2026, 11, 1), new DateTime(2026, 11, 30), true);
+        var report = await service.QueryLedgerAsync(req);
+
+        Assert.Equal(4, report.TotalDetailCount);
+        Assert.Equal(401000m, report.TotalLocalDebit);
+    }
+
+    [Fact]
+    public async Task PostgreSql_OptionalIntegration_MigratesAndSeedsAndQueriesLedger()
+    {
+        var pgConn = Environment.GetEnvironmentVariable("NEXUSFLOW_PG_TEST_CONNECTION");
+        if (string.IsNullOrWhiteSpace(pgConn))
+            return;
+
+        var interceptor = new AuditSaveChangesInterceptor(new HttpContextAccessor());
+        var options = new DbContextOptionsBuilder<NexusFlowDbContext>()
+            .UseNpgsql(pgConn)
+            .AddInterceptors(interceptor)
+            .Options;
+
+        await using var db = new NexusFlowDbContext(options);
+        await DataSeeder.SeedAsync(db);
+
+        var service = new LedgerService(db);
+        var report = await service.QueryLedgerAsync(
+            new LedgerQueryRequest("1102", "1102", new DateTime(2026, 11, 1), new DateTime(2026, 11, 30), true));
+
+        Assert.Equal(1, report.TotalAccounts);
+        Assert.True(report.TotalDetailCount >= 3);
     }
 }
