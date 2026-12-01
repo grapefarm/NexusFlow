@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -14,6 +15,11 @@ namespace NexusFlow.Api.Infrastructure.Data;
 /// </summary>
 public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private static readonly HashSet<string> SensitiveFields = new(StringComparer.OrdinalIgnoreCase)
     {
         "PasswordHash"
@@ -66,10 +72,22 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
             var oldValues = new Dictionary<string, object?>();
             var newValues = new Dictionary<string, object?>();
 
+            var passwordChanged = false;
             foreach (var prop in entry.Properties)
             {
-                if (prop.Metadata.IsPrimaryKey() || SensitiveFields.Contains(prop.Metadata.Name))
+                if (prop.Metadata.IsPrimaryKey())
                     continue;
+
+                if (SensitiveFields.Contains(prop.Metadata.Name))
+                {
+                    if (entry.State == EntityState.Modified && prop.IsModified)
+                    {
+                        passwordChanged = true;
+                        oldValues["Password"] = "[REDACTED]";
+                        newValues["Password"] = "密碼已變更";
+                    }
+                    continue;
+                }
 
                 if (entry.State == EntityState.Added)
                 {
@@ -90,6 +108,10 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
                 continue;
 
             var action = entry.State.ToString();
+            var summaryText = passwordChanged && newValues.Count == 1
+                ? $"{actor} 密碼已變更 {entityName} ({key})"
+                : $"{actor} {action.ToLowerInvariant()} {entityName} ({key})";
+
             auditLogs.Add(new AuditLog
             {
                 TimestampUtc = now,
@@ -97,9 +119,9 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
                 Action = action,
                 EntityName = entityName,
                 EntityKey = key,
-                OldValuesJson = oldValues.Count > 0 ? JsonSerializer.Serialize(oldValues) : null,
-                NewValuesJson = newValues.Count > 0 ? JsonSerializer.Serialize(newValues) : null,
-                Summary = $"{actor} {action.ToLowerInvariant()} {entityName} ({key})"
+                OldValuesJson = oldValues.Count > 0 ? JsonSerializer.Serialize(oldValues, JsonOptions) : null,
+                NewValuesJson = newValues.Count > 0 ? JsonSerializer.Serialize(newValues, JsonOptions) : null,
+                Summary = summaryText
             });
         }
 

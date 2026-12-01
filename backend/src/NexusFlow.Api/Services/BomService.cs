@@ -14,12 +14,22 @@ public class BomService
         _db = db;
     }
 
-    public async Task<List<BomItem>> GetFinishedItemsAsync()
+    public async Task<List<BomItemDto>> GetFinishedItemsAsync()
     {
         return await _db.BomItems
             .AsNoTracking()
             .Where(i => i.ItemType == "Finished")
             .OrderBy(i => i.ItemCode)
+            .Select(i => new BomItemDto(
+                i.Id,
+                i.ItemCode,
+                i.ItemName,
+                i.Specification,
+                i.ItemType,
+                i.Unit,
+                i.StandardBatchSize,
+                i.UnitCost
+            ))
             .ToListAsync();
     }
 
@@ -156,7 +166,7 @@ public class BomService
             BomItemId = req.BomItemId,
             PlannedQty = req.PlannedQty,
             Status = "Planned",
-            PlannedDate = req.PlannedDate.Date,
+            PlannedDate = DateTime.SpecifyKind(req.PlannedDate.Date, DateTimeKind.Utc),
             Notes = req.Notes.Trim()
         };
         _db.WorkOrders.Add(entity);

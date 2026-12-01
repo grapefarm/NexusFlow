@@ -17,10 +17,10 @@ import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 interface DashboardSummary {
-  finishedItems: number;
-  activeWorkOrders: number;
-  ledgerEntries: number;
-  auditEvents: number;
+  finishedItems: number | null;
+  activeWorkOrders: number | null;
+  ledgerEntries: number | null;
+  auditEvents: number | null;
 }
 
 export const DashboardPage: React.FC = () => {
@@ -47,11 +47,11 @@ export const DashboardPage: React.FC = () => {
   };
 
   const kpis = [
-    { label: 'Finished SKUs (BOM)', value: summary?.finishedItems ?? '-', color: '#0284c7' },
-    { label: 'Active Work Orders', value: summary?.activeWorkOrders ?? '-', color: '#059669' },
-    { label: 'Ledger Vouchers', value: summary?.ledgerEntries ?? '-', color: '#7c3aed' },
-    { label: 'Audit Trail Events', value: summary?.auditEvents ?? '-', color: '#d97706' },
-  ];
+    { label: 'Finished SKUs (BOM)', value: summary?.finishedItems, color: '#0284c7' },
+    { label: 'Active Work Orders', value: summary?.activeWorkOrders, color: '#059669' },
+    { label: 'Ledger Vouchers', value: summary?.ledgerEntries, color: '#7c3aed' },
+    { label: 'Audit Trail Events', value: summary?.auditEvents, color: '#d97706' },
+  ].filter((kpi) => kpi.value !== null && kpi.value !== undefined);
 
   return (
     <Stack spacing={3}>

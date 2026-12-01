@@ -5,7 +5,7 @@ using NexusFlow.Api.Services;
 
 namespace NexusFlow.Api.Controllers;
 
-[Authorize]
+[Authorize(Roles = "ADMIN,FINANCE")]
 [ApiController]
 [Route("api/[controller]")]
 public class LedgerController : ControllerBase

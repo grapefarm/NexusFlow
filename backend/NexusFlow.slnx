@@ -1,8 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/NexusFlow.Api/NexusFlow.Api.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/NexusFlow.Tests/NexusFlow.Tests.csproj" />
-  </Folder>
-</Solution>

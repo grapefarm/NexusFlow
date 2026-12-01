@@ -24,6 +24,17 @@ public record UpdateRoleMenusRequest(List<string> AllowedMenuCodes);
 
 public record RoleDto(int Id, string Code, string Name, string Description, List<string> AllowedMenuCodes);
 
+public record BomItemDto(
+    int Id,
+    string ItemCode,
+    string ItemName,
+    string Specification,
+    string ItemType,
+    string Unit,
+    decimal StandardBatchSize,
+    decimal UnitCost
+);
+
 public record BomTreeNodeDto(
     int ItemId,
     string ItemCode,

@@ -23,10 +23,22 @@ public class DashboardController : ControllerBase
     [HttpGet("summary")]
     public async Task<IActionResult> GetSummary()
     {
-        var finishedItems = await _db.BomItems.CountAsync(i => i.ItemType == "Finished");
-        var activeWorkOrders = await _db.WorkOrders.CountAsync(w => w.Status != "Completed");
-        var ledgerEntries = await _db.LedgerEntries.CountAsync();
-        var auditEvents = await _db.AuditLogs.CountAsync();
+        var isAdmin = User.IsInRole("ADMIN");
+        var canViewBom = isAdmin || User.IsInRole("PLANNER");
+        var canViewLedger = isAdmin || User.IsInRole("FINANCE");
+
+        int? finishedItems = canViewBom
+            ? await _db.BomItems.CountAsync(i => i.ItemType == "Finished")
+            : null;
+        int? activeWorkOrders = canViewBom
+            ? await _db.WorkOrders.CountAsync(w => w.Status != "Completed")
+            : null;
+        int? ledgerEntries = canViewLedger
+            ? await _db.LedgerEntries.CountAsync()
+            : null;
+        int? auditEvents = isAdmin
+            ? await _db.AuditLogs.CountAsync()
+            : null;
 
         return Ok(new
         {

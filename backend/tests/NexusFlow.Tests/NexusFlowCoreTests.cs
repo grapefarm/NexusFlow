@@ -1,7 +1,12 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NexusFlow.Api.DTOs;
+using NexusFlow.Api.Infrastructure.Auth;
 using NexusFlow.Api.Infrastructure.Data;
 using NexusFlow.Api.Services;
 using Xunit;
@@ -88,5 +93,64 @@ public class NexusFlowCoreTests
         Assert.Equal("Modified", latestAudit.Action);
         Assert.Equal("Role", latestAudit.EntityName);
         Assert.Contains("Updated planner permissions", latestAudit.NewValuesJson);
+    }
+
+    [Fact]
+    public async Task AuditInterceptor_RecordsPasswordChangeWithoutExposingHash()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var user = await db.Users.FirstAsync(u => u.Username == "demo.planner");
+        var newHash = PasswordHasher.Hash("NewSecret@2026");
+        user.PasswordHash = newHash;
+        await db.SaveChangesAsync();
+
+        var latestAudit = await db.AuditLogs.OrderByDescending(a => a.Id).FirstAsync();
+        Assert.Equal("Modified", latestAudit.Action);
+        Assert.Equal("User", latestAudit.EntityName);
+        Assert.Contains("密碼已變更", latestAudit.Summary);
+        Assert.Contains("密碼已變更", latestAudit.NewValuesJson);
+        Assert.DoesNotContain(newHash, latestAudit.NewValuesJson);
+    }
+
+    [Fact]
+    public async Task RbacEnforcement_BlocksUnauthorizedRoles_AndAllowsAuthorizedRoles()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        // 1. Planner login -> allowed BOM, blocked on Ledger & Audit
+        var plannerLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.planner", "Demo@1234"));
+        plannerLogin.EnsureSuccessStatusCode();
+        var plannerAuth = await plannerLogin.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(plannerAuth);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", plannerAuth!.Token);
+        var ledgerReq = new LedgerQueryRequest("1102", "6201", new DateTime(2026, 11, 1), new DateTime(2026, 11, 30), false);
+
+        var plannerBomRes = await client.GetAsync("/api/bom/items");
+        Assert.Equal(HttpStatusCode.OK, plannerBomRes.StatusCode);
+
+        var plannerLedgerRes = await client.PostAsJsonAsync("/api/ledger/query", ledgerReq);
+        Assert.Equal(HttpStatusCode.Forbidden, plannerLedgerRes.StatusCode);
+
+        var plannerAuditRes = await client.GetAsync("/api/audit-logs");
+        Assert.Equal(HttpStatusCode.Forbidden, plannerAuditRes.StatusCode);
+
+        // 2. Admin login -> allowed on Ledger & Audit
+        var adminLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.admin", "Demo@1234"));
+        adminLogin.EnsureSuccessStatusCode();
+        var adminAuth = await adminLogin.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(adminAuth);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminAuth!.Token);
+
+        var adminLedgerRes = await client.PostAsJsonAsync("/api/ledger/query", ledgerReq);
+        Assert.Equal(HttpStatusCode.OK, adminLedgerRes.StatusCode);
+
+        var adminAuditRes = await client.GetAsync("/api/audit-logs");
+        Assert.Equal(HttpStatusCode.OK, adminAuditRes.StatusCode);
     }
 }

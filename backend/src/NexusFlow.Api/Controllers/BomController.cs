@@ -5,7 +5,7 @@ using NexusFlow.Api.Services;
 
 namespace NexusFlow.Api.Controllers;
 
-[Authorize]
+[Authorize(Roles = "ADMIN,PLANNER")]
 [ApiController]
 [Route("api/[controller]")]
 public class BomController : ControllerBase
@@ -18,7 +18,7 @@ public class BomController : ControllerBase
     }
 
     [HttpGet("items")]
-    public async Task<IActionResult> GetFinishedItems()
+    public async Task<ActionResult<List<BomItemDto>>> GetFinishedItems()
     {
         var items = await _bomService.GetFinishedItemsAsync();
         return Ok(items);

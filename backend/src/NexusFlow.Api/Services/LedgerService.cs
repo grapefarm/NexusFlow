@@ -25,6 +25,9 @@ public class LedgerService
 
     public async Task<LedgerReportResponse> QueryLedgerAsync(LedgerQueryRequest req)
     {
+        var dateFromUtc = DateTime.SpecifyKind(req.DateFrom.Date, DateTimeKind.Utc);
+        var dateToUtc = DateTime.SpecifyKind(req.DateTo.Date, DateTimeKind.Utc);
+
         var accountsQuery = _db.LedgerAccounts.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(req.AccountFrom))
             accountsQuery = accountsQuery.Where(a => string.Compare(a.AccountNo, req.AccountFrom) >= 0);
@@ -36,7 +39,7 @@ public class LedgerService
 
         var entries = await _db.LedgerEntries
             .AsNoTracking()
-            .Where(e => accountNos.Contains(e.AccountNo) && e.VoucherDate >= req.DateFrom.Date && e.VoucherDate <= req.DateTo.Date)
+            .Where(e => accountNos.Contains(e.AccountNo) && e.VoucherDate >= dateFromUtc && e.VoucherDate <= dateToUtc)
             .OrderBy(e => e.AccountNo)
             .ThenBy(e => e.VoucherDate)
             .ThenBy(e => e.VoucherNo)
@@ -44,7 +47,7 @@ public class LedgerService
 
         var priorEntries = await _db.LedgerEntries
             .AsNoTracking()
-            .Where(e => accountNos.Contains(e.AccountNo) && e.VoucherDate < req.DateFrom.Date)
+            .Where(e => accountNos.Contains(e.AccountNo) && e.VoucherDate < dateFromUtc)
             .ToListAsync();
 
         var rows = new List<LedgerRowDto>();

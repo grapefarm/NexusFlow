@@ -6,7 +6,7 @@ using NexusFlow.Api.Infrastructure.Data;
 
 namespace NexusFlow.Api.Controllers;
 
-[Authorize]
+[Authorize(Roles = "ADMIN")]
 [ApiController]
 [Route("api/audit-logs")]
 public class AuditLogsController : ControllerBase
