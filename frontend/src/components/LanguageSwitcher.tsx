@@ -10,7 +10,7 @@ const LANGUAGE_OPTIONS = [
 ];
 
 export const LanguageSwitcher: React.FC = () => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   return (
     <Stack direction="row" alignItems="center" spacing={0.5}>
@@ -19,7 +19,8 @@ export const LanguageSwitcher: React.FC = () => {
         size="small"
         value={i18n.language}
         onChange={(e) => i18n.changeLanguage(e.target.value)}
-        aria-label="Language"
+        aria-label={t('common.language')}
+        inputProps={{ 'aria-label': t('common.language') }}
         sx={{
           fontSize: '0.8rem',
           fontWeight: 600,

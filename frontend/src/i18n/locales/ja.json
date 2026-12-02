@@ -88,8 +88,8 @@
     "colCcy": "通貨",
     "colFgnDebit": "外貨借方",
     "colFgnCredit": "外貨貸方",
-    "colLocalDebit": "基軸通貨借方",
-    "colLocalCredit": "基軸通貨貸方",
+    "colLocalDebit": "自国通貨借方",
+    "colLocalCredit": "自国通貨貸方",
     "colBalance": "残高",
     "colDir": "貸借",
     "colCreator": "作成者",
@@ -121,6 +121,7 @@
   },
   "errors": {
     "INVALID_CREDENTIALS": "ユーザー名またはパスワードが正しくありません。下のデモアカウントをご利用ください。",
+    "UNAUTHORIZED": "認証が必要です。再度ログインしてください。",
     "WORK_ORDER_COMPLETED": "完了済みの製造指図はステータスを進められません。",
     "ADMIN_RBAC_REQUIRED": "ADMINロールからRBAC_ADMIN権限を削除することはできません。",
     "UNKNOWN": "予期しないエラーが発生しました。もう一度お試しください。"

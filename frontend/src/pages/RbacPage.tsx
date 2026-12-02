@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import type { MenuItemDto, RoleItem } from '../types/portal';
+import { getApiErrorMessage } from '../utils/errorHandling';
 
 export const RbacPage: React.FC = () => {
   const { refreshUser } = useAuth();
@@ -50,8 +51,7 @@ export const RbacPage: React.FC = () => {
       await loadData();
       await refreshUser();
     } catch (err: unknown) {
-      const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
-      setError(t(`errors.${code || 'UNKNOWN'}`, { defaultValue: t('errors.UNKNOWN') }));
+      setError(getApiErrorMessage(err, t));
     }
   };
 

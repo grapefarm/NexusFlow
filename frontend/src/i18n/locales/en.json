@@ -121,6 +121,7 @@
   },
   "errors": {
     "INVALID_CREDENTIALS": "Invalid credentials. Please use one of the demo accounts below.",
+    "UNAUTHORIZED": "Authentication required. Please sign in again.",
     "WORK_ORDER_COMPLETED": "Completed work order cannot be advanced further.",
     "ADMIN_RBAC_REQUIRED": "ADMIN role must retain RBAC_ADMIN permission.",
     "UNKNOWN": "An unexpected error occurred. Please try again."

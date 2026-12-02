@@ -42,14 +42,16 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<UserProfileDto>> Me()
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdStr, out var userId)) return Unauthorized();
+        if (!int.TryParse(userIdStr, out var userId))
+            return Unauthorized(new { code = "UNAUTHORIZED", message = "Authentication required." });
 
         var user = await _db.Users
             .Include(u => u.Role)
             .Include(u => u.Shortcuts)
             .FirstOrDefaultAsync(u => u.Id == userId && u.IsActive);
 
-        if (user is null) return Unauthorized();
+        if (user is null)
+            return Unauthorized(new { code = "UNAUTHORIZED", message = "Authentication required." });
         return Ok(await BuildUserProfileAsync(user));
     }
 

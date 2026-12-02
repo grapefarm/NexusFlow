@@ -27,6 +27,7 @@ import type { TFunction } from 'i18next';
 import { api } from '../services/api';
 import type { BomExplosionResponse, BomItem, BomTreeNode, WorkOrder } from '../types/portal';
 import { BASE_CURRENCY, formatCurrency } from '../utils/formatters';
+import { getApiErrorMessage } from '../utils/errorHandling';
 
 const renderTree = (node: BomTreeNode, t: TFunction, locale: string) => (
   <Box key={`${node.level}_${node.itemCode}`} sx={{ ml: node.level * 2.5, mt: 1 }}>
@@ -125,8 +126,7 @@ export const BomPage: React.FC = () => {
       await api.patch(`/bom/work-orders/${id}/advance`);
       await loadWorkOrders();
     } catch (err: unknown) {
-      const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
-      setError(t(`errors.${code || 'UNKNOWN'}`, { defaultValue: t('errors.UNKNOWN') }));
+      setError(getApiErrorMessage(err, t));
     }
   };
 

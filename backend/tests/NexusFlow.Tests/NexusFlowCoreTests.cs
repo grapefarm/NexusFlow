@@ -345,5 +345,18 @@ public class NexusFlowCoreTests
         Assert.NotEqual(enHeader1, jaHeader1);
         Assert.Equal("勘定科目コード", jaHeader1);
         Assert.Equal(enHeader1, fbHeader1);
+
+        var jaReport = await service.QueryLedgerAsync(req, "ja");
+        Assert.Equal("前期繰越", jaReport.Rows.First().Summary);
+        Assert.Equal("科目小計", jaReport.Rows.Last().Summary);
+        Assert.DoesNotContain(jaReport.Rows, r => r.Summary is "Opening Balance" or "Account Subtotal");
+
+        var jaSheet = jaWb.Worksheets.First();
+        var jaSummaryTexts = jaSheet.RowsUsed().Select(r => r.Cell(7).GetString()).ToList();
+        Assert.Contains("前期繰越", jaSummaryTexts);
+        Assert.Contains("科目小計", jaSummaryTexts);
+        Assert.DoesNotContain("Opening Balance", jaSummaryTexts);
+        Assert.DoesNotContain("Account Subtotal", jaSummaryTexts);
+        Assert.Equal("自国通貨借方", jaSheet.Cell(4, 8).GetString());
     }
 }

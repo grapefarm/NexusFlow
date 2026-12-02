@@ -51,7 +51,7 @@ export const LedgerPage: React.FC = () => {
     });
     setReport(data);
     setSelectedIdx(null);
-  }, [accountFrom, accountTo, dateFrom, dateTo, includeForeign]);
+  }, [accountFrom, accountTo, dateFrom, dateTo, includeForeign, i18n.language]);
 
   useEffect(() => {
     api.get<LedgerAccountOption[]>('/ledger/accounts').then((res) => setAccounts(res.data));

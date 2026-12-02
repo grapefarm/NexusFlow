@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { getApiErrorMessage } from '../utils/errorHandling';
 
 const DEMO_ACCOUNTS = [
   { username: 'demo.admin', labelKey: 'login.demoAdmin', color: '#0284c7' },
@@ -40,8 +41,7 @@ export const LoginPage: React.FC = () => {
       await login(u, p);
       navigate('/');
     } catch (err: unknown) {
-      const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
-      setError(t(`errors.${code || 'INVALID_CREDENTIALS'}`, { defaultValue: t('errors.INVALID_CREDENTIALS') }));
+      setError(getApiErrorMessage(err, t, 'errors.INVALID_CREDENTIALS'));
     } finally {
       setSubmitting(false);
     }

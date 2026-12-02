@@ -26,7 +26,8 @@ public class LedgerController : ControllerBase
     [HttpPost("query")]
     public async Task<ActionResult<LedgerReportResponse>> Query([FromBody] LedgerQueryRequest req)
     {
-        return Ok(await _ledgerService.QueryLedgerAsync(req));
+        var acceptLang = Request.Headers.AcceptLanguage.ToString();
+        return Ok(await _ledgerService.QueryLedgerAsync(req, acceptLang));
     }
 
     [HttpPost("export")]

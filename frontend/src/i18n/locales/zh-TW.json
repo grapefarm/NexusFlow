@@ -121,6 +121,7 @@
   },
   "errors": {
     "INVALID_CREDENTIALS": "帳號或密碼錯誤，請使用下方任一 Demo 帳號登入。",
+    "UNAUTHORIZED": "請先登入或重新驗證身分。",
     "WORK_ORDER_COMPLETED": "已完工工單不可再推進狀態。",
     "ADMIN_RBAC_REQUIRED": "ADMIN 角色必須保留 RBAC_ADMIN 權限。",
     "UNKNOWN": "發生未預期的錯誤，請稍後再試。"

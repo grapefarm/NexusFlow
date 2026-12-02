@@ -23,8 +23,9 @@ public class LedgerService
             .ToListAsync();
     }
 
-    public async Task<LedgerReportResponse> QueryLedgerAsync(LedgerQueryRequest req)
+    public async Task<LedgerReportResponse> QueryLedgerAsync(LedgerQueryRequest req, string? acceptLanguage = null)
     {
+        var labels = ResolveLabels(acceptLanguage);
         var dateFromUtc = DateTime.SpecifyKind(req.DateFrom.Date, DateTimeKind.Utc);
         var dateToExclusiveUtc = DateTime.SpecifyKind(req.DateTo.Date.AddDays(1), DateTimeKind.Utc);
 
@@ -74,7 +75,7 @@ public class LedgerService
                 string.Empty,
                 string.Empty,
                 string.Empty,
-                "Opening Balance",
+                labels.OpeningBalance,
                 string.Empty,
                 null,
                 null,
@@ -137,7 +138,7 @@ public class LedgerService
                 string.Empty,
                 string.Empty,
                 string.Empty,
-                "Account Subtotal",
+                labels.AccountSubtotal,
                 string.Empty,
                 null,
                 null,
@@ -161,10 +162,12 @@ public class LedgerService
         );
     }
 
-    private sealed record ExcelLabels(
+    private sealed record LedgerLabels(
         string SheetName,
         string Title,
         string PeriodLabel,
+        string OpeningBalance,
+        string AccountSubtotal,
         string AccountNo,
         string AccountName,
         string VoucherDate,
@@ -183,34 +186,40 @@ public class LedgerService
         string Creator,
         string Confirmer);
 
-    private static readonly ExcelLabels EnLabels = new(
+    private static readonly LedgerLabels EnLabels = new(
         "General Ledger",
         "NexusFlow Operations Portal — General Ledger (R03)",
         "Period",
+        "Opening Balance",
+        "Account Subtotal",
         "Account No", "Account Name", "Voucher Date", "Voucher No",
         "Dept", "Counterparty", "Summary",
         "Currency", "Foreign Debit", "Foreign Credit", "Foreign Balance",
         "Local Debit", "Local Credit", "Balance", "Dir", "Creator", "Confirmer");
 
-    private static readonly ExcelLabels ZhTwLabels = new(
+    private static readonly LedgerLabels ZhTwLabels = new(
         "總帳明細",
         "NexusFlow 營運中台 — 總帳明細報表 (R03)",
         "查詢期間",
+        "期初餘額",
+        "科目小計",
         "科目代號", "科目名稱", "傳票日期", "傳票號碼",
         "部門", "往來對象", "摘要",
         "幣別", "外幣借方", "外幣貸方", "外幣餘額",
         "本位幣借方", "本位幣貸方", "本位幣餘額", "方向", "製單人", "覆核人");
 
-    private static readonly ExcelLabels JaLabels = new(
+    private static readonly LedgerLabels JaLabels = new(
         "総勘定元帳",
         "NexusFlow 業務ポータル — 総勘定元帳 (R03)",
         "対象期間",
+        "前期繰越",
+        "科目小計",
         "勘定科目コード", "勘定科目名", "伝票日付", "伝票番号",
         "部門", "取引先", "摘要",
         "通貨", "外貨借方", "外貨貸方", "外貨残高",
-        "基軸通貨借方", "基軸通貨貸方", "基軸通貨残高", "貸借", "作成者", "承認者");
+        "自国通貨借方", "自国通貨貸方", "自国通貨残高", "貸借", "作成者", "承認者");
 
-    private static ExcelLabels ResolveExcelLabels(string? acceptLanguage)
+    private static LedgerLabels ResolveLabels(string? acceptLanguage)
     {
         if (string.IsNullOrWhiteSpace(acceptLanguage))
             return EnLabels;
@@ -225,8 +234,8 @@ public class LedgerService
 
     public async Task<byte[]> ExportExcelAsync(LedgerQueryRequest req, string? acceptLanguage = null)
     {
-        var report = await QueryLedgerAsync(req);
-        var labels = ResolveExcelLabels(acceptLanguage);
+        var report = await QueryLedgerAsync(req, acceptLanguage);
+        var labels = ResolveLabels(acceptLanguage);
 
         using var workbook = new XLWorkbook();
         var ws = workbook.Worksheets.Add(labels.SheetName);
