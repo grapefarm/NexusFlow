@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -26,6 +27,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
     };
 
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly ConcurrentDictionary<DbContext, List<(EntityEntry<IAuditableEntity> Entry, AuditLog Log)>> _pendingAddedLogs = new();
 
     public AuditSaveChangesInterceptor(IHttpContextAccessor httpContextAccessor)
     {
@@ -45,6 +47,37 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
     {
         AppendAuditLogs(eventData.Context);
         return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+    {
+        PersistPendingAddedLogs(eventData.Context);
+        return base.SavedChanges(eventData, result);
+    }
+
+    public override async ValueTask<int> SavedChangesAsync(
+        SaveChangesCompletedEventData eventData,
+        int result,
+        CancellationToken cancellationToken = default)
+    {
+        await PersistPendingAddedLogsAsync(eventData.Context, cancellationToken);
+        return await base.SavedChangesAsync(eventData, result, cancellationToken);
+    }
+
+    public override void SaveChangesFailed(DbContextErrorEventData eventData)
+    {
+        if (eventData.Context is not null)
+            _pendingAddedLogs.TryRemove(eventData.Context, out _);
+        base.SaveChangesFailed(eventData);
+    }
+
+    public override Task SaveChangesFailedAsync(
+        DbContextErrorEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        if (eventData.Context is not null)
+            _pendingAddedLogs.TryRemove(eventData.Context, out _);
+        return base.SaveChangesFailedAsync(eventData, cancellationToken);
     }
 
     public static string ResolveActor(IHttpContextAccessor? accessor)
@@ -85,13 +118,15 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 
         if (entries.Count == 0) return;
 
-        var auditLogs = new List<AuditLog>(entries.Count);
+        var immediateLogs = new List<AuditLog>(entries.Count);
+        var pendingAdded = new List<(EntityEntry<IAuditableEntity> Entry, AuditLog Log)>();
         var now = DateTime.UtcNow;
 
         foreach (var entry in entries)
         {
             var entityName = entry.Metadata.ClrType.Name;
-            var key = BuildEntityKey(entry);
+            var isAdded = entry.State == EntityState.Added;
+            var key = isAdded ? string.Empty : BuildEntityKey(entry);
             var oldValues = new Dictionary<string, object?>();
             var newValues = new Dictionary<string, object?>();
 
@@ -112,7 +147,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
                     continue;
                 }
 
-                if (entry.State == EntityState.Added)
+                if (isAdded)
                 {
                     newValues[prop.Metadata.Name] = prop.CurrentValue;
                 }
@@ -135,7 +170,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
                 ? $"{actor} Password changed (masked) on {entityName} ({key})"
                 : $"{actor} {action.ToLowerInvariant()} {entityName} ({key})";
 
-            auditLogs.Add(new AuditLog
+            var log = new AuditLog
             {
                 TimestampUtc = now,
                 ActorUsername = actor,
@@ -145,13 +180,59 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
                 OldValuesJson = oldValues.Count > 0 ? JsonSerializer.Serialize(oldValues, JsonOptions) : null,
                 NewValuesJson = newValues.Count > 0 ? JsonSerializer.Serialize(newValues, JsonOptions) : null,
                 Summary = summaryText
-            });
+            };
+
+            if (isAdded)
+                pendingAdded.Add((entry, log));
+            else
+                immediateLogs.Add(log);
         }
 
-        if (auditLogs.Count > 0)
+        if (immediateLogs.Count > 0)
         {
-            context.Set<AuditLog>().AddRange(auditLogs);
+            context.Set<AuditLog>().AddRange(immediateLogs);
         }
+
+        if (pendingAdded.Count > 0)
+        {
+            _pendingAddedLogs[context] = pendingAdded;
+        }
+    }
+
+    private void PersistPendingAddedLogs(DbContext? context)
+    {
+        var logs = PreparePendingAddedLogs(context);
+        if (logs is null || context is null) return;
+
+        context.Set<AuditLog>().AddRange(logs);
+        context.SaveChanges();
+    }
+
+    private async Task PersistPendingAddedLogsAsync(DbContext? context, CancellationToken cancellationToken)
+    {
+        var logs = PreparePendingAddedLogs(context);
+        if (logs is null || context is null) return;
+
+        context.Set<AuditLog>().AddRange(logs);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private List<AuditLog>? PreparePendingAddedLogs(DbContext? context)
+    {
+        if (context is null) return null;
+        if (!_pendingAddedLogs.TryRemove(context, out var pending) || pending.Count == 0)
+            return null;
+
+        var logs = new List<AuditLog>(pending.Count);
+        foreach (var (entry, log) in pending)
+        {
+            var realKey = BuildEntityKey(entry);
+            log.EntityKey = realKey;
+            log.Summary = $"{log.ActorUsername} added {log.EntityName} ({realKey})";
+            logs.Add(log);
+        }
+
+        return logs;
     }
 
     private static string BuildEntityKey(EntityEntry<IAuditableEntity> entry)

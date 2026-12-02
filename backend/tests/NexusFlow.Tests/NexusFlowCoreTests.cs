@@ -287,20 +287,35 @@ public class NexusFlowCoreTests
         await using var _ = conn;
         await using var __ = db;
 
+        // Also verify seeded Added audit logs resolved real positive EntityKeys (never EF temporary negative IDs).
+        var seededKeys = await db.AuditLogs.Select(a => a.EntityKey).ToListAsync();
+        Assert.NotEmpty(seededKeys);
+        Assert.All(seededKeys, key =>
+        {
+            Assert.StartsWith("Id=", key);
+            Assert.DoesNotContain("-", key);
+        });
+
+        var beforeMaxAuditId = await db.AuditLogs.MaxAsync(a => (int?)a.Id) ?? 0;
         var speaker = await db.BomItems.FirstAsync(i => i.ItemCode == "NX-SPK-PRO");
         var service = new BomService(db, new HttpContextAccessor());
 
         var created = await service.CreateWorkOrderAsync(
             new CreateWorkOrderRequest(speaker.Id, 40m, new DateTime(2026, 12, 1), "Audit check"));
 
-        var logs = await db.AuditLogs
-            .Where(a => a.EntityName == "WorkOrder" && a.EntityKey == created.Id.ToString())
+        var newLogs = await db.AuditLogs
+            .Where(a => a.Id > beforeMaxAuditId)
             .ToListAsync();
 
-        Assert.Single(logs);
-        Assert.Equal("Added", logs[0].Action);
-        Assert.Contains(created.OrderNo, logs[0].NewValuesJson);
-        Assert.DoesNotContain("TMP-", logs[0].NewValuesJson);
-        Assert.DoesNotContain("TMP-", logs[0].Summary);
+        Assert.Single(newLogs);
+        var log = newLogs[0];
+        Assert.Equal("Added", log.Action);
+        Assert.Equal("WorkOrder", log.EntityName);
+        Assert.Equal($"Id={created.Id}", log.EntityKey);
+        Assert.Contains(created.OrderNo, log.NewValuesJson);
+        Assert.DoesNotContain("TMP-", log.EntityKey);
+        Assert.DoesNotContain("TMP-", log.OldValuesJson ?? string.Empty);
+        Assert.DoesNotContain("TMP-", log.NewValuesJson ?? string.Empty);
+        Assert.DoesNotContain("TMP-", log.Summary);
     }
 }

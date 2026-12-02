@@ -188,7 +188,7 @@ public class BomService
         _db.AuditLogs.Add(AuditSaveChangesInterceptor.CreateManualAddedLog(
             actor,
             nameof(WorkOrder),
-            entity.Id.ToString(),
+            $"Id={entity.Id}",
             new Dictionary<string, object?>
             {
                 [nameof(WorkOrder.OrderNo)] = entity.OrderNo,
