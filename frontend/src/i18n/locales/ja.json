@@ -8,7 +8,7 @@
   "menus": {
     "DASHBOARD": "業務ダッシュボード",
     "BOM_EXPLORER": "BOM展開・バッチ計算",
-    "LEDGER_REPORT": "総勘定元帳 (R03)",
+    "LEDGER_REPORT": "総勘定元帳",
     "AUDIT_LOGS": "監査ログ追跡",
     "RBAC_ADMIN": "ロール権限マトリクス"
   },

@@ -28,7 +28,7 @@ flowchart LR
    - Splits planned production quantities into **Full Batches** and **Tail Batch Ratios** (`e.g., 120 PCS = 2 x 50 + 20 (0.4x)`).
    - Live Work Order creation (`WO-{yyyyMM}-{Id:D4}` using a globally monotonic DB identity sequence inside a transaction) and status lifecycle transitions (`Planned -> Released -> Completed`; advancing a `Completed` order returns `409 Conflict`).
 
-3. **High-Density General Ledger (R03) & Native Excel Export**
+3. **High-Density General Ledger & Native Excel Export**
    - Opening balance calculation, running balance with `DR`/`CR` indicators, optional multi-currency columns, and sticky table columns.
    - Non-modal bottom voucher inspector drawer with keyboard navigation (`←` / `→` / `Esc`).
    - Formatted `.xlsx` workbook generation powered by **ClosedXML**.
@@ -46,7 +46,15 @@ flowchart LR
 
 ## Screenshots
 
-> Add UI screenshots under `docs/screenshots/` (e.g., `dashboard-en.png`, `bom-ja.png`, `ledger-zh-tw.png`) when capturing live demo views.
+### Traditional Chinese (`zh-TW`)
+| Login & Language Switcher | BOM Explorer & Batch Planner | General Ledger |
+| :---: | :---: | :---: |
+| ![Login zh-TW](docs/screenshots/login-zh-tw.png) | ![BOM zh-TW](docs/screenshots/bom-zh-tw.png) | ![Ledger zh-TW](docs/screenshots/ledger-zh-tw.png) |
+
+### Japanese (`ja`)
+| Login & Language Switcher | BOM Explorer & Batch Planner | General Ledger |
+| :---: | :---: | :---: |
+| ![Login ja](docs/screenshots/login-ja.png) | ![BOM ja](docs/screenshots/bom-ja.png) | ![Ledger ja](docs/screenshots/ledger-ja.png) |
 
 ---
 
@@ -100,4 +108,4 @@ Web UI: `http://localhost:8080` · API: `http://localhost:5088`
 - **Document Numbering Sequence Table (`DocumentSequences`)**: Work order creation currently uses a DB identity two-step assignment (`WO-{yyyyMM}-{Id:D4}`) inside a transaction with `SuspendAudit()` for SQLite/PostgreSQL compatibility; a production ERP deployment should migrate to a dedicated `DocumentSequences` table (e.g., PostgreSQL `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`) for monthly sequence resets without two-step writes.
 - **Dynamic Nested Menu Tree**: Current navigation renders a flat role-filtered menu list (`MenuItem` items); hierarchical parent/child menu nesting is planned.
 - **Draggable Dashboard Widgets**: Quick-launch shortcuts can be added/removed per user, while drag-and-drop card reordering on the Dashboard is not yet implemented.
-- **Frontend Dependency Audit (`npm audit`)**: Several transitive dev/build dependency advisories remain un-upgraded in `package-lock.json` and will be addressed in a dedicated dependency maintenance pass.
+- **Frontend Dependency Audit (`npm audit`)**: `react-router-dom` has been upgraded to `7.18.7`, resolving all High-severity router advisories. Remaining `npm audit` advisories (`esbuild <= 0.24.2` moderate / `vite <= 6.4.3` high) affect only the local Vite development server (`vite` 5.x) and do not impact the production `dist/` bundle.

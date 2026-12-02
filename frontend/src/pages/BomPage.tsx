@@ -141,8 +141,9 @@ export const BomPage: React.FC = () => {
         <CardContent>
           <Stack direction="row" flexWrap="wrap" gap={2} alignItems="center">
             <FormControl size="small" sx={{ minWidth: 280 }}>
-              <InputLabel>{t('bom.finishedSku')}</InputLabel>
+              <InputLabel shrink>{t('bom.finishedSku')}</InputLabel>
               <Select
+                notched
                 label={t('bom.finishedSku')}
                 value={selectedItemId || ''}
                 onChange={(e) => {

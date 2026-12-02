@@ -8,6 +8,7 @@ import {
   Chip,
   FormControlLabel,
   IconButton,
+  MenuItem,
   Paper,
   Slide,
   Stack,
@@ -107,31 +108,33 @@ export const LedgerPage: React.FC = () => {
           <Stack direction="row" flexWrap="wrap" gap={2} alignItems="center">
             <TextField
               select
-              SelectProps={{ native: true }}
+              InputLabelProps={{ shrink: true }}
               size="small"
               label={t('ledger.accountFrom')}
               value={accountFrom}
               onChange={(e) => setAccountFrom(e.target.value)}
+              sx={{ minWidth: 220 }}
             >
               {accounts.map((a) => (
-                <option key={a.accountNo} value={a.accountNo}>
+                <MenuItem key={a.accountNo} value={a.accountNo}>
                   {a.accountNo} {a.accountName}
-                </option>
+                </MenuItem>
               ))}
             </TextField>
 
             <TextField
               select
-              SelectProps={{ native: true }}
+              InputLabelProps={{ shrink: true }}
               size="small"
               label={t('ledger.accountTo')}
               value={accountTo}
               onChange={(e) => setAccountTo(e.target.value)}
+              sx={{ minWidth: 220 }}
             >
               {accounts.map((a) => (
-                <option key={a.accountNo} value={a.accountNo}>
+                <MenuItem key={a.accountNo} value={a.accountNo}>
                   {a.accountNo} {a.accountName}
-                </option>
+                </MenuItem>
               ))}
             </TextField>
 

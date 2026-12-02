@@ -46,7 +46,7 @@ public static class DataSeeder
         {
             new() { Code = "DASHBOARD", Title = "Operations Dashboard", RoutePath = "/", IconName = "Dashboard", SortOrder = 1 },
             new() { Code = "BOM_EXPLORER", Title = "BOM & Batch Planner", RoutePath = "/bom", IconName = "AccountTree", SortOrder = 2 },
-            new() { Code = "LEDGER_REPORT", Title = "General Ledger (R03)", RoutePath = "/ledger", IconName = "Assessment", SortOrder = 3 },
+            new() { Code = "LEDGER_REPORT", Title = "General Ledger", RoutePath = "/ledger", IconName = "Assessment", SortOrder = 3 },
             new() { Code = "AUDIT_LOGS", Title = "Global Audit Trail", RoutePath = "/audit", IconName = "Policy", SortOrder = 4 },
             new() { Code = "RBAC_ADMIN", Title = "Role & Access Matrix", RoutePath = "/rbac", IconName = "AdminPanelSettings", SortOrder = 5 }
         };

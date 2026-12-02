@@ -8,7 +8,7 @@
   "menus": {
     "DASHBOARD": "營運總覽儀表板",
     "BOM_EXPLORER": "BOM 展開與批次試算",
-    "LEDGER_REPORT": "總帳明細報表 (R03)",
+    "LEDGER_REPORT": "總帳明細報表",
     "AUDIT_LOGS": "全域審計追蹤",
     "RBAC_ADMIN": "角色權限矩陣"
   },

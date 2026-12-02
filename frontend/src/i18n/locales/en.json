@@ -8,7 +8,7 @@
   "menus": {
     "DASHBOARD": "Operations Dashboard",
     "BOM_EXPLORER": "BOM & Batch Planner",
-    "LEDGER_REPORT": "General Ledger (R03)",
+    "LEDGER_REPORT": "General Ledger",
     "AUDIT_LOGS": "Global Audit Trail",
     "RBAC_ADMIN": "Role & Access Matrix"
   },

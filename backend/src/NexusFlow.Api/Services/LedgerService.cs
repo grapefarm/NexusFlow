@@ -188,7 +188,7 @@ public class LedgerService
 
     private static readonly LedgerLabels EnLabels = new(
         "General Ledger",
-        "NexusFlow Operations Portal — General Ledger (R03)",
+        "NexusFlow Operations Portal — General Ledger",
         "Period",
         "Opening Balance",
         "Account Subtotal",
@@ -199,7 +199,7 @@ public class LedgerService
 
     private static readonly LedgerLabels ZhTwLabels = new(
         "總帳明細",
-        "NexusFlow 營運中台 — 總帳明細報表 (R03)",
+        "NexusFlow 營運中台 — 總帳明細報表",
         "查詢期間",
         "期初餘額",
         "科目小計",
@@ -210,7 +210,7 @@ public class LedgerService
 
     private static readonly LedgerLabels JaLabels = new(
         "総勘定元帳",
-        "NexusFlow 業務ポータル — 総勘定元帳 (R03)",
+        "NexusFlow 業務ポータル — 総勘定元帳",
         "対象期間",
         "前期繰越",
         "科目小計",
