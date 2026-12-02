@@ -25,15 +25,13 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import CloseIcon from '@mui/icons-material/Close';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import { useTranslation } from 'react-i18next';
 import { api } from '../services/api';
 import type { LedgerAccountOption, LedgerReport, LedgerRow } from '../types/portal';
-
-const fmtMoney = (val?: number | null) => {
-  if (val === null || val === undefined) return '';
-  return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-};
+import { formatCurrency, formatDate, formatNumber } from '../utils/formatters';
 
 export const LedgerPage: React.FC = () => {
+  const { t, i18n } = useTranslation();
   const [accounts, setAccounts] = useState<LedgerAccountOption[]>([]);
   const [accountFrom, setAccountFrom] = useState('1102');
   const [accountTo, setAccountTo] = useState('6201');
@@ -111,7 +109,7 @@ export const LedgerPage: React.FC = () => {
               select
               SelectProps={{ native: true }}
               size="small"
-              label="Account From"
+              label={t('ledger.accountFrom')}
               value={accountFrom}
               onChange={(e) => setAccountFrom(e.target.value)}
             >
@@ -126,7 +124,7 @@ export const LedgerPage: React.FC = () => {
               select
               SelectProps={{ native: true }}
               size="small"
-              label="Account To"
+              label={t('ledger.accountTo')}
               value={accountTo}
               onChange={(e) => setAccountTo(e.target.value)}
             >
@@ -140,7 +138,7 @@ export const LedgerPage: React.FC = () => {
             <TextField
               size="small"
               type="date"
-              label="Date From"
+              label={t('ledger.dateFrom')}
               InputLabelProps={{ shrink: true }}
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
@@ -148,7 +146,7 @@ export const LedgerPage: React.FC = () => {
             <TextField
               size="small"
               type="date"
-              label="Date To"
+              label={t('ledger.dateTo')}
               InputLabelProps={{ shrink: true }}
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
@@ -156,14 +154,14 @@ export const LedgerPage: React.FC = () => {
 
             <FormControlLabel
               control={<Checkbox checked={includeForeign} onChange={(e) => setIncludeForeign(e.target.checked)} />}
-              label="Foreign Currency"
+              label={t('ledger.foreignCurrency')}
             />
 
             <Button variant="contained" startIcon={<SearchIcon />} onClick={runQuery} sx={{ textTransform: 'none', fontWeight: 700 }}>
-              Query
+              {t('ledger.query')}
             </Button>
             <Button variant="outlined" color="success" startIcon={<FileDownloadIcon />} onClick={handleExport} sx={{ textTransform: 'none', fontWeight: 700 }}>
-              Export Excel
+              {t('ledger.exportExcel')}
             </Button>
           </Stack>
         </CardContent>
@@ -173,11 +171,11 @@ export const LedgerPage: React.FC = () => {
         <CardContent>
           {report && (
             <Stack direction="row" spacing={1.5} sx={{ mb: 1.5 }} flexWrap="wrap">
-              <Chip size="small" label={`Accounts: ${report.totalAccounts} | Vouchers: ${report.totalDetailCount}`} />
-              <Chip size="small" label={`Total Debit: ${fmtMoney(report.totalLocalDebit)}`} color="primary" variant="outlined" />
-              <Chip size="small" label={`Total Credit: ${fmtMoney(report.totalLocalCredit)}`} color="success" variant="outlined" />
+              <Chip size="small" label={t('ledger.accountsVouchersChip', { accounts: report.totalAccounts, vouchers: report.totalDetailCount })} />
+              <Chip size="small" label={t('ledger.totalDebitChip', { amount: formatNumber(report.totalLocalDebit, i18n.language) })} color="primary" variant="outlined" />
+              <Chip size="small" label={t('ledger.totalCreditChip', { amount: formatNumber(report.totalLocalCredit, i18n.language) })} color="success" variant="outlined" />
               <Typography variant="caption" sx={{ color: '#64748b', alignSelf: 'center' }}>
-                Tip: Click any voucher row to open the bottom inspector (← / → keys supported)
+                {t('ledger.tipInspector')}
               </Typography>
             </Stack>
           )}
@@ -186,26 +184,26 @@ export const LedgerPage: React.FC = () => {
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow sx={{ '& th': { backgroundColor: '#f8fafc', fontWeight: 800, whiteSpace: 'nowrap' } }}>
-                  <TableCell sx={{ position: 'sticky', left: 0, zIndex: 4 }}>Account</TableCell>
-                  <TableCell sx={{ position: 'sticky', left: 85, zIndex: 4, borderRight: '1.5px solid #cbd5e1' }}>Account Name</TableCell>
-                  <TableCell>Date</TableCell>
-                  <TableCell>Voucher No</TableCell>
-                  <TableCell>Dept</TableCell>
-                  <TableCell>Counterparty</TableCell>
-                  <TableCell>Summary</TableCell>
+                  <TableCell sx={{ position: 'sticky', left: 0, zIndex: 4 }}>{t('ledger.colAccount')}</TableCell>
+                  <TableCell sx={{ position: 'sticky', left: 85, zIndex: 4, borderRight: '1.5px solid #cbd5e1' }}>{t('ledger.colAccountName')}</TableCell>
+                  <TableCell>{t('ledger.colDate')}</TableCell>
+                  <TableCell>{t('ledger.colVoucherNo')}</TableCell>
+                  <TableCell>{t('ledger.colDept')}</TableCell>
+                  <TableCell>{t('ledger.colCounterparty')}</TableCell>
+                  <TableCell>{t('ledger.colSummary')}</TableCell>
                   {report?.includeForeignCurrency && (
                     <>
-                      <TableCell>CCY</TableCell>
-                      <TableCell align="right">Fgn Debit</TableCell>
-                      <TableCell align="right">Fgn Credit</TableCell>
+                      <TableCell>{t('ledger.colCcy')}</TableCell>
+                      <TableCell align="right">{t('ledger.colFgnDebit')}</TableCell>
+                      <TableCell align="right">{t('ledger.colFgnCredit')}</TableCell>
                     </>
                   )}
-                  <TableCell align="right">Local Debit</TableCell>
-                  <TableCell align="right">Local Credit</TableCell>
-                  <TableCell align="right">Balance</TableCell>
-                  <TableCell align="center">Dir</TableCell>
-                  <TableCell>Creator</TableCell>
-                  <TableCell>Confirmer</TableCell>
+                  <TableCell align="right">{t('ledger.colLocalDebit')}</TableCell>
+                  <TableCell align="right">{t('ledger.colLocalCredit')}</TableCell>
+                  <TableCell align="right">{t('ledger.colBalance')}</TableCell>
+                  <TableCell align="center">{t('ledger.colDir')}</TableCell>
+                  <TableCell>{t('ledger.colCreator')}</TableCell>
+                  <TableCell>{t('ledger.colConfirmer')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -233,7 +231,7 @@ export const LedgerPage: React.FC = () => {
                       <TableCell sx={{ position: 'sticky', left: 85, zIndex: 2, backgroundColor: bg, borderRight: '1.5px solid #cbd5e1' }}>
                         {row.accountName}
                       </TableCell>
-                      <TableCell sx={{ fontFamily: 'monospace' }}>{row.voucherDate}</TableCell>
+                      <TableCell sx={{ fontFamily: 'monospace' }}>{row.voucherDate ? formatDate(row.voucherDate, i18n.language) : ''}</TableCell>
                       <TableCell sx={{ fontFamily: 'monospace', color: '#0284c7', fontWeight: 600 }}>{row.voucherNo}</TableCell>
                       <TableCell>{row.deptName}</TableCell>
                       <TableCell>{row.counterpartyName}</TableCell>
@@ -241,13 +239,17 @@ export const LedgerPage: React.FC = () => {
                       {report.includeForeignCurrency && (
                         <>
                           <TableCell sx={{ fontFamily: 'monospace' }}>{row.currency}</TableCell>
-                          <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{fmtMoney(row.foreignDebit)}</TableCell>
-                          <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{fmtMoney(row.foreignCredit)}</TableCell>
+                          <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
+                            {row.currency ? formatCurrency(row.foreignDebit, i18n.language, row.currency) : formatNumber(row.foreignDebit, i18n.language)}
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
+                            {row.currency ? formatCurrency(row.foreignCredit, i18n.language, row.currency) : formatNumber(row.foreignCredit, i18n.language)}
+                          </TableCell>
                         </>
                       )}
-                      <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{fmtMoney(row.localDebit)}</TableCell>
-                      <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{fmtMoney(row.localCredit)}</TableCell>
-                      <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{fmtMoney(row.localBalance)}</TableCell>
+                      <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{formatNumber(row.localDebit, i18n.language)}</TableCell>
+                      <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{formatNumber(row.localCredit, i18n.language)}</TableCell>
+                      <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{formatNumber(row.localBalance, i18n.language)}</TableCell>
                       <TableCell align="center" sx={{ fontWeight: 700, color: row.balanceDirection === 'CR' ? '#dc2626' : '#0284c7' }}>
                         {row.balanceDirection}
                       </TableCell>
@@ -280,7 +282,7 @@ export const LedgerPage: React.FC = () => {
                   <Stack direction="row" spacing={1.5} alignItems="center">
                     <Chip size="small" label={`${selectedRow.accountNo} ${selectedRow.accountName}`} color="primary" />
                     <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
-                      {selectedRow.voucherDate}
+                      {selectedRow.voucherDate ? formatDate(selectedRow.voucherDate, i18n.language) : ''}
                     </Typography>
                     <Typography variant="subtitle1" sx={{ fontFamily: 'monospace', fontWeight: 800, color: '#0284c7' }}>
                       {selectedRow.voucherNo}
@@ -305,18 +307,18 @@ export const LedgerPage: React.FC = () => {
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
                   <Box sx={{ flex: 1, p: 1.5, borderRadius: '8px', backgroundColor: '#f8fafc' }}>
                     <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>
-                      Department & Counterparty
+                      {t('ledger.deptCounterparty')}
                     </Typography>
                     <Typography variant="body2" sx={{ mt: 0.5 }}>
                       {selectedRow.deptCode} {selectedRow.deptName} · {selectedRow.counterpartyCode} {selectedRow.counterpartyName}
                     </Typography>
                     <Typography variant="caption" sx={{ color: '#64748b' }}>
-                      Creator: {selectedRow.creatorName} | Confirmer: {selectedRow.confirmerName}
+                      {t('ledger.creatorConfirmer', { creator: selectedRow.creatorName, confirmer: selectedRow.confirmerName })}
                     </Typography>
                   </Box>
                   <Box sx={{ flex: 1.2, p: 1.5, borderRadius: '8px', backgroundColor: '#f8fafc' }}>
                     <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>
-                      Full Voucher Summary
+                      {t('ledger.fullVoucherSummary')}
                     </Typography>
                     <Typography variant="body2" sx={{ mt: 0.5 }}>
                       {selectedRow.summary}
@@ -324,13 +326,19 @@ export const LedgerPage: React.FC = () => {
                   </Box>
                   <Box sx={{ flex: 1, p: 1.5, borderRadius: '8px', backgroundColor: '#f0f9ff' }}>
                     <Typography variant="caption" sx={{ color: '#0369a1', fontWeight: 700 }}>
-                      Amounts & Running Balance
+                      {t('ledger.amountsBalance')}
                     </Typography>
                     <Typography variant="body2" sx={{ fontFamily: 'monospace', mt: 0.5 }}>
-                      Debit: {fmtMoney(selectedRow.localDebit)} | Credit: {fmtMoney(selectedRow.localCredit)}
+                      {t('ledger.debitCreditLine', {
+                        debit: formatNumber(selectedRow.localDebit, i18n.language),
+                        credit: formatNumber(selectedRow.localCredit, i18n.language),
+                      })}
                     </Typography>
                     <Typography variant="subtitle1" sx={{ fontFamily: 'monospace', fontWeight: 800 }}>
-                      Balance: {fmtMoney(selectedRow.localBalance)} ({selectedRow.balanceDirection})
+                      {t('ledger.balanceLine', {
+                        balance: formatNumber(selectedRow.localBalance, i18n.language),
+                        dir: selectedRow.balanceDirection,
+                      })}
                     </Typography>
                   </Box>
                 </Stack>

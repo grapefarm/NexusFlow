@@ -13,8 +13,10 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { formatNumber } from '../utils/formatters';
 
 interface DashboardSummary {
   finishedItems: number | null;
@@ -25,6 +27,7 @@ interface DashboardSummary {
 
 export const DashboardPage: React.FC = () => {
   const { user, refreshUser } = useAuth();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
 
@@ -47,20 +50,20 @@ export const DashboardPage: React.FC = () => {
   };
 
   const kpis = [
-    { label: 'Finished SKUs (BOM)', value: summary?.finishedItems, color: '#0284c7' },
-    { label: 'Active Work Orders', value: summary?.activeWorkOrders, color: '#059669' },
-    { label: 'Ledger Vouchers', value: summary?.ledgerEntries, color: '#7c3aed' },
-    { label: 'Audit Trail Events', value: summary?.auditEvents, color: '#d97706' },
+    { label: t('dashboard.kpiFinishedSkus'), value: summary?.finishedItems, color: '#0284c7' },
+    { label: t('dashboard.kpiActiveWorkOrders'), value: summary?.activeWorkOrders, color: '#059669' },
+    { label: t('dashboard.kpiLedgerVouchers'), value: summary?.ledgerEntries, color: '#7c3aed' },
+    { label: t('dashboard.kpiAuditEvents'), value: summary?.auditEvents, color: '#d97706' },
   ].filter((kpi) => kpi.value !== null && kpi.value !== undefined);
 
   return (
     <Stack spacing={3}>
       <Box>
         <Typography variant="h5" sx={{ fontWeight: 800, color: '#0f172a' }}>
-          Welcome back, {user?.displayName}
+          {t('dashboard.welcome', { name: user?.displayName })}
         </Typography>
         <Typography variant="body2" sx={{ color: '#64748b' }}>
-          Department: {user?.department} · Role: {user?.roleName}
+          {t('dashboard.deptRole', { department: user?.department, role: user?.roleName })}
         </Typography>
       </Box>
 
@@ -76,7 +79,7 @@ export const DashboardPage: React.FC = () => {
                   variant="h4"
                   sx={{ fontWeight: 800, color: kpi.color, fontFamily: 'monospace', mt: 0.5 }}
                 >
-                  {kpi.value}
+                  {formatNumber(kpi.value, i18n.language, 0)}
                 </Typography>
               </CardContent>
             </Card>
@@ -87,7 +90,7 @@ export const DashboardPage: React.FC = () => {
       <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
         <CardContent>
           <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2, color: '#0f172a' }}>
-            Pinned Quick Shortcuts (Persisted per User)
+            {t('dashboard.pinnedShortcuts')}
           </Typography>
           <Grid container spacing={2}>
             {shortcutMenus.map((menu, idx) => (
@@ -105,7 +108,7 @@ export const DashboardPage: React.FC = () => {
                 >
                   <Box>
                     <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0f172a' }}>
-                      {menu.title}
+                      {t(`menus.${menu.code}`, { defaultValue: menu.title })}
                     </Typography>
                     <Typography variant="caption" sx={{ color: '#64748b', fontFamily: 'monospace' }}>
                       {menu.routePath}
@@ -128,7 +131,7 @@ export const DashboardPage: React.FC = () => {
                       onClick={() => navigate(menu.routePath)}
                       sx={{ textTransform: 'none', fontWeight: 700 }}
                     >
-                      Open
+                      {t('dashboard.open')}
                     </Button>
                   </Stack>
                 </Box>

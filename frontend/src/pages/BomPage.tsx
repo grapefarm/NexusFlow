@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -21,10 +22,13 @@ import {
 } from '@mui/material';
 import CalculateIcon from '@mui/icons-material/Calculate';
 import AddTaskIcon from '@mui/icons-material/AddTask';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { api } from '../services/api';
 import type { BomExplosionResponse, BomItem, BomTreeNode, WorkOrder } from '../types/portal';
+import { BASE_CURRENCY, formatCurrency } from '../utils/formatters';
 
-const renderTree = (node: BomTreeNode) => (
+const renderTree = (node: BomTreeNode, t: TFunction, locale: string) => (
   <Box key={`${node.level}_${node.itemCode}`} sx={{ ml: node.level * 2.5, mt: 1 }}>
     <Box
       sx={{
@@ -58,27 +62,29 @@ const renderTree = (node: BomTreeNode) => (
 
       <Stack direction="row" alignItems="center" spacing={2}>
         {node.scrapRatePercent > 0 && (
-          <Chip size="small" label={`Scrap ${node.scrapRatePercent}%`} variant="outlined" />
+          <Chip size="small" label={t('bom.scrap', { rate: node.scrapRatePercent })} variant="outlined" />
         )}
         <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
-          {node.requiredQty.toLocaleString()} {node.unit}
+          {node.requiredQty.toLocaleString(locale)} {node.unit}
         </Typography>
         <Typography variant="body2" sx={{ fontFamily: 'monospace', color: '#047857', fontWeight: 700 }}>
-          ${node.estimatedCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          {formatCurrency(node.estimatedCost, locale, BASE_CURRENCY)}
         </Typography>
       </Stack>
     </Box>
-    {node.children.map((child) => renderTree(child))}
+    {node.children.map((child) => renderTree(child, t, locale))}
   </Box>
 );
 
 export const BomPage: React.FC = () => {
+  const { t, i18n } = useTranslation();
   const [items, setItems] = useState<BomItem[]>([]);
   const [selectedItemId, setSelectedItemId] = useState<number>(0);
   const [plannedQty, setPlannedQty] = useState<number>(120);
   const [explosion, setExplosion] = useState<BomExplosionResponse | null>(null);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
-  const [notes, setNotes] = useState('Batch production run');
+  const [notes, setNotes] = useState(() => t('bom.defaultNotes'));
+  const [error, setError] = useState('');
 
   const loadExplosion = useCallback(async (itemId: number, qty: number) => {
     if (!itemId) return;
@@ -114,19 +120,30 @@ export const BomPage: React.FC = () => {
   };
 
   const handleAdvanceStatus = async (id: number) => {
-    await api.patch(`/bom/work-orders/${id}/advance`);
-    await loadWorkOrders();
+    setError('');
+    try {
+      await api.patch(`/bom/work-orders/${id}/advance`);
+      await loadWorkOrders();
+    } catch (err: unknown) {
+      const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+      setError(t(`errors.${code || 'UNKNOWN'}`, { defaultValue: t('errors.UNKNOWN') }));
+    }
   };
 
   return (
     <Stack spacing={3}>
+      {error && (
+        <Alert severity="error" onClose={() => setError('')}>
+          {error}
+        </Alert>
+      )}
       <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
         <CardContent>
           <Stack direction="row" flexWrap="wrap" gap={2} alignItems="center">
             <FormControl size="small" sx={{ minWidth: 280 }}>
-              <InputLabel>Finished SKU</InputLabel>
+              <InputLabel>{t('bom.finishedSku')}</InputLabel>
               <Select
-                label="Finished SKU"
+                label={t('bom.finishedSku')}
                 value={selectedItemId || ''}
                 onChange={(e) => {
                   const id = Number(e.target.value);
@@ -136,7 +153,11 @@ export const BomPage: React.FC = () => {
               >
                 {items.map((item) => (
                   <MenuItem key={item.id} value={item.id}>
-                    {item.itemCode} — {item.itemName} (Batch: {item.standardBatchSize})
+                    {t('bom.batchOption', {
+                      code: item.itemCode,
+                      name: item.itemName,
+                      batch: item.standardBatchSize,
+                    })}
                   </MenuItem>
                 ))}
               </Select>
@@ -145,7 +166,7 @@ export const BomPage: React.FC = () => {
             <TextField
               size="small"
               type="number"
-              label="Planned Quantity"
+              label={t('bom.plannedQty')}
               value={plannedQty}
               onChange={(e) => setPlannedQty(Math.max(1, Number(e.target.value)))}
               sx={{ width: 160 }}
@@ -157,12 +178,12 @@ export const BomPage: React.FC = () => {
               onClick={() => loadExplosion(selectedItemId, plannedQty)}
               sx={{ textTransform: 'none', fontWeight: 700 }}
             >
-              Explode BOM
+              {t('bom.explodeBom')}
             </Button>
 
             <TextField
               size="small"
-              label="Work Order Notes"
+              label={t('bom.workOrderNotes')}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               sx={{ minWidth: 220, flexGrow: 1 }}
@@ -175,7 +196,7 @@ export const BomPage: React.FC = () => {
               onClick={handleCreateWorkOrder}
               sx={{ textTransform: 'none', fontWeight: 700 }}
             >
-              Create Work Order
+              {t('bom.createWorkOrder')}
             </Button>
           </Stack>
         </CardContent>
@@ -188,14 +209,14 @@ export const BomPage: React.FC = () => {
               <CardContent>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
                   <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-                    Multi-Level BOM Tree
+                    {t('bom.multiLevelTree')}
                   </Typography>
                   <Stack direction="row" spacing={1}>
-                    <Chip size="small" label={`Full Batches: ${explosion.fullBatches}`} color="primary" />
-                    <Chip size="small" label={`Tail: ${explosion.tailQty} (${explosion.tailRatio}x)`} color="warning" />
+                    <Chip size="small" label={t('bom.fullBatches', { count: explosion.fullBatches })} color="primary" />
+                    <Chip size="small" label={t('bom.tail', { qty: explosion.tailQty, ratio: explosion.tailRatio })} color="warning" />
                   </Stack>
                 </Stack>
-                {renderTree(explosion.tree)}
+                {renderTree(explosion.tree, t, i18n.language)}
               </CardContent>
             </Card>
           </Grid>
@@ -205,22 +226,25 @@ export const BomPage: React.FC = () => {
               <CardContent>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
                   <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-                    Flattened Raw Material Batch Plan
+                    {t('bom.flattenedPlan')}
                   </Typography>
                   <Chip
                     size="small"
-                    label={`Est. Cost: $${explosion.totalEstimatedCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+                    label={t('bom.estCost', {
+                      currency: BASE_CURRENCY,
+                      amount: formatCurrency(explosion.totalEstimatedCost, i18n.language, BASE_CURRENCY),
+                    })}
                     sx={{ backgroundColor: '#ecfdf5', color: '#047857', fontWeight: 700 }}
                   />
                 </Stack>
                 <Table size="small">
                   <TableHead>
                     <TableRow sx={{ backgroundColor: '#f8fafc' }}>
-                      <TableCell sx={{ fontWeight: 700 }}>Material</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Full Batch</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Tail Batch</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Total Qty</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>Cost</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>{t('bom.material')}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.fullBatch')}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.tailBatch')}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.totalQty')}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.cost', { currency: BASE_CURRENCY })}</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -234,13 +258,13 @@ export const BomPage: React.FC = () => {
                             {m.itemName}
                           </Typography>
                         </TableCell>
-                        <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{m.fullBatchQty}</TableCell>
-                        <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{m.tailBatchQty}</TableCell>
+                        <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{m.fullBatchQty.toLocaleString(i18n.language)}</TableCell>
+                        <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{m.tailBatchQty.toLocaleString(i18n.language)}</TableCell>
                         <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
-                          {m.totalRequiredQty} {m.unit}
+                          {m.totalRequiredQty.toLocaleString(i18n.language)} {m.unit}
                         </TableCell>
                         <TableCell align="right" sx={{ fontFamily: 'monospace', color: '#047857', fontWeight: 700 }}>
-                          ${m.totalCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          {formatCurrency(m.totalCost, i18n.language, BASE_CURRENCY)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -255,17 +279,17 @@ export const BomPage: React.FC = () => {
       <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
         <CardContent>
           <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 1.5 }}>
-            Work Orders (Live Audit-Tracked)
+            {t('bom.workOrdersTitle')}
           </Typography>
           <Table size="small">
             <TableHead>
               <TableRow sx={{ backgroundColor: '#f8fafc' }}>
-                <TableCell sx={{ fontWeight: 700 }}>Order No</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>SKU</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700 }}>Planned Qty</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Notes</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700 }}>Action</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>{t('bom.orderNo')}</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>{t('bom.sku')}</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.plannedQtyCol')}</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>{t('bom.status')}</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>{t('bom.notes')}</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.action')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -273,11 +297,11 @@ export const BomPage: React.FC = () => {
                 <TableRow key={wo.id}>
                   <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{wo.orderNo}</TableCell>
                   <TableCell>{wo.itemCode} — {wo.itemName}</TableCell>
-                  <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{wo.plannedQty}</TableCell>
+                  <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{wo.plannedQty.toLocaleString(i18n.language)}</TableCell>
                   <TableCell>
                     <Chip
                       size="small"
-                      label={wo.status}
+                      label={t(`bom.statuses.${wo.status}`, { defaultValue: wo.status })}
                       color={wo.status === 'Completed' ? 'success' : wo.status === 'Released' ? 'primary' : 'default'}
                     />
                   </TableCell>
@@ -289,7 +313,7 @@ export const BomPage: React.FC = () => {
                       onClick={() => handleAdvanceStatus(wo.id)}
                       sx={{ textTransform: 'none' }}
                     >
-                      {wo.status === 'Completed' ? 'Completed' : 'Advance Status'}
+                      {wo.status === 'Completed' ? t('bom.statuses.Completed') : t('bom.advanceStatus')}
                     </Button>
                   </TableCell>
                 </TableRow>

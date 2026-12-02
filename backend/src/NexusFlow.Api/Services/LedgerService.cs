@@ -161,28 +161,91 @@ public class LedgerService
         );
     }
 
-    public async Task<byte[]> ExportExcelAsync(LedgerQueryRequest req)
+    private sealed record ExcelLabels(
+        string SheetName,
+        string Title,
+        string PeriodLabel,
+        string AccountNo,
+        string AccountName,
+        string VoucherDate,
+        string VoucherNo,
+        string Dept,
+        string Counterparty,
+        string Summary,
+        string Currency,
+        string ForeignDebit,
+        string ForeignCredit,
+        string ForeignBalance,
+        string LocalDebit,
+        string LocalCredit,
+        string Balance,
+        string Dir,
+        string Creator,
+        string Confirmer);
+
+    private static readonly ExcelLabels EnLabels = new(
+        "General Ledger",
+        "NexusFlow Operations Portal — General Ledger (R03)",
+        "Period",
+        "Account No", "Account Name", "Voucher Date", "Voucher No",
+        "Dept", "Counterparty", "Summary",
+        "Currency", "Foreign Debit", "Foreign Credit", "Foreign Balance",
+        "Local Debit", "Local Credit", "Balance", "Dir", "Creator", "Confirmer");
+
+    private static readonly ExcelLabels ZhTwLabels = new(
+        "總帳明細",
+        "NexusFlow 營運中台 — 總帳明細報表 (R03)",
+        "查詢期間",
+        "科目代號", "科目名稱", "傳票日期", "傳票號碼",
+        "部門", "往來對象", "摘要",
+        "幣別", "外幣借方", "外幣貸方", "外幣餘額",
+        "本位幣借方", "本位幣貸方", "本位幣餘額", "方向", "製單人", "覆核人");
+
+    private static readonly ExcelLabels JaLabels = new(
+        "総勘定元帳",
+        "NexusFlow 業務ポータル — 総勘定元帳 (R03)",
+        "対象期間",
+        "勘定科目コード", "勘定科目名", "伝票日付", "伝票番号",
+        "部門", "取引先", "摘要",
+        "通貨", "外貨借方", "外貨貸方", "外貨残高",
+        "基軸通貨借方", "基軸通貨貸方", "基軸通貨残高", "貸借", "作成者", "承認者");
+
+    private static ExcelLabels ResolveExcelLabels(string? acceptLanguage)
+    {
+        if (string.IsNullOrWhiteSpace(acceptLanguage))
+            return EnLabels;
+
+        var primary = acceptLanguage.Split(',')[0].Trim().Split(';')[0].Trim();
+        if (primary.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+            return ZhTwLabels;
+        if (primary.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
+            return JaLabels;
+        return EnLabels;
+    }
+
+    public async Task<byte[]> ExportExcelAsync(LedgerQueryRequest req, string? acceptLanguage = null)
     {
         var report = await QueryLedgerAsync(req);
+        var labels = ResolveExcelLabels(acceptLanguage);
 
         using var workbook = new XLWorkbook();
-        var ws = workbook.Worksheets.Add("General Ledger");
+        var ws = workbook.Worksheets.Add(labels.SheetName);
 
-        ws.Cell(1, 1).Value = "NexusFlow Enterprise Portal — General Ledger (R03)";
+        ws.Cell(1, 1).Value = labels.Title;
         ws.Cell(1, 1).Style.Font.Bold = true;
         ws.Cell(1, 1).Style.Font.FontSize = 14;
-        ws.Cell(2, 1).Value = $"Period: {req.DateFrom:yyyy-MM-dd} ~ {req.DateTo:yyyy-MM-dd}";
+        ws.Cell(2, 1).Value = $"{labels.PeriodLabel}: {req.DateFrom:yyyy-MM-dd} ~ {req.DateTo:yyyy-MM-dd}";
 
         var headers = new List<string>
         {
-            "Account No", "Account Name", "Voucher Date", "Voucher No",
-            "Dept", "Counterparty", "Summary"
+            labels.AccountNo, labels.AccountName, labels.VoucherDate, labels.VoucherNo,
+            labels.Dept, labels.Counterparty, labels.Summary
         };
         if (req.IncludeForeignCurrency)
         {
-            headers.AddRange(new[] { "Currency", "Foreign Debit", "Foreign Credit", "Foreign Balance" });
+            headers.AddRange(new[] { labels.Currency, labels.ForeignDebit, labels.ForeignCredit, labels.ForeignBalance });
         }
-        headers.AddRange(new[] { "Local Debit", "Local Credit", "Balance", "Dir", "Creator", "Confirmer" });
+        headers.AddRange(new[] { labels.LocalDebit, labels.LocalCredit, labels.Balance, labels.Dir, labels.Creator, labels.Confirmer });
 
         const int headerRow = 4;
         for (var i = 0; i < headers.Count; i++)

@@ -50,7 +50,7 @@ public class BomController : ControllerBase
     {
         var (updated, isCompletedConflict) = await _bomService.AdvanceWorkOrderStatusAsync(id);
         if (isCompletedConflict)
-            return Conflict(new { message = "Completed work order cannot be advanced." });
+            return Conflict(new { code = "WORK_ORDER_COMPLETED", message = "Completed work order cannot be advanced." });
         if (updated is null) return NotFound();
         return Ok(updated);
     }

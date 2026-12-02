@@ -30,7 +30,7 @@ public class AuthController : ControllerBase
             .FirstOrDefaultAsync(u => u.Username == req.Username && u.IsActive);
 
         if (user is null || !PasswordHasher.Verify(req.Password, user.PasswordHash))
-            return Unauthorized(new { message = "Invalid username or password." });
+            return Unauthorized(new { code = "INVALID_CREDENTIALS", message = "Invalid username or password." });
 
         var profile = await BuildUserProfileAsync(user);
         var token = _jwt.GenerateToken(user);

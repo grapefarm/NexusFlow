@@ -32,7 +32,8 @@ public class LedgerController : ControllerBase
     [HttpPost("export")]
     public async Task<IActionResult> Export([FromBody] LedgerQueryRequest req)
     {
-        var bytes = await _ledgerService.ExportExcelAsync(req);
+        var acceptLang = Request.Headers.AcceptLanguage.ToString();
+        var bytes = await _ledgerService.ExportExcelAsync(req, acceptLang);
         var fileName = $"NexusFlow_Ledger_{DateTime.UtcNow:yyyyMMdd_HHmm}.xlsx";
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
     }

@@ -36,6 +36,18 @@ flowchart LR
 4. **Global EF Core Audit Trail**
    - `AuditSaveChangesInterceptor` automatically captures every `Added` / `Modified` / `Deleted` domain entity change with field-level Old/New JSON diffs (redacting sensitive fields such as `PasswordHash`).
 
+5. **Trilingual Internationalization (`en` / `zh-TW` / `ja`)**
+   - Powered by `react-i18next` with browser language auto-detection (fallback `en`), `localStorage` persistence, `<html lang>` synchronization, and dynamic MUI component localization (`enUS` / `zhTW` / `jaJP`).
+   - Locale-aware number, currency (`BASE_CURRENCY = 'USD'` for BOM costing without false FX conversion; per-row currency codes for Ledger), and local-timezone date/time formatting (`Intl.NumberFormat` / `Intl.DateTimeFormat`).
+   - Backend API returns stable machine-readable error codes (e.g., `WORK_ORDER_COMPLETED`, `ADMIN_RBAC_REQUIRED`) for frontend translation, and `Accept-Language`-aware trilingual Excel export headers.
+   - *Design Note*: Seeded master data and persisted audit log summaries are intentionally kept in English for consistent cross-locale auditing.
+
+---
+
+## Screenshots
+
+> Add UI screenshots under `docs/screenshots/` (e.g., `dashboard-en.png`, `bom-ja.png`, `ledger-zh-tw.png`) when capturing live demo views.
+
 ---
 
 ## Quick Start (Zero-Config Local Dev)

@@ -58,7 +58,7 @@ public class RbacController : ControllerBase
         if (role.Code.Equals("ADMIN", StringComparison.OrdinalIgnoreCase) &&
             !normalizedMenus.Contains("RBAC_ADMIN", StringComparer.OrdinalIgnoreCase))
         {
-            return BadRequest(new { message = "ADMIN role must retain RBAC_ADMIN permission." });
+            return BadRequest(new { code = "ADMIN_RBAC_REQUIRED", message = "ADMIN role must retain RBAC_ADMIN permission." });
         }
 
         role.AllowedMenuCodesCsv = string.Join(",", normalizedMenus);

@@ -21,7 +21,9 @@ import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import LogoutIcon from '@mui/icons-material/Logout';
 import HubIcon from '@mui/icons-material/Hub';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 const DRAWER_WIDTH = 248;
 
@@ -42,8 +44,14 @@ const renderMenuIcon = (name: string) => {
 
 export const AppLayout: React.FC = () => {
   const { user, logout } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const currentMenu = user?.allowedMenus.find((m) => m.routePath === location.pathname);
+  const currentMenuTitle = currentMenu
+    ? t(`menus.${currentMenu.code}`, { defaultValue: currentMenu.title })
+    : t('common.appName');
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc' }}>
@@ -78,10 +86,10 @@ export const AppLayout: React.FC = () => {
           </Box>
           <Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 800, letterSpacing: '-0.02em', color: '#fff', lineHeight: 1.1 }}>
-              NexusFlow
+              {t('common.appName')}
             </Typography>
             <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.7rem' }}>
-              Enterprise Ops Portal
+              {t('common.appSubtitle')}
             </Typography>
           </Box>
         </Box>
@@ -106,7 +114,7 @@ export const AppLayout: React.FC = () => {
                   {renderMenuIcon(menu.iconName)}
                 </ListItemIcon>
                 <ListItemText
-                  primary={menu.title}
+                  primary={t(`menus.${menu.code}`, { defaultValue: menu.title })}
                   primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: active ? 700 : 500 }}
                 />
               </ListItemButton>
@@ -127,10 +135,11 @@ export const AppLayout: React.FC = () => {
         >
           <Toolbar sx={{ justifyContent: 'space-between', minHeight: '60px !important' }}>
             <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 600 }}>
-              {user?.allowedMenus.find((m) => m.routePath === location.pathname)?.title || 'NexusFlow'}
+              {currentMenuTitle}
             </Typography>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <LanguageSwitcher />
               <Chip
                 size="small"
                 label={user?.roleName}
@@ -139,7 +148,7 @@ export const AppLayout: React.FC = () => {
               <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>
                 {user?.displayName}
               </Typography>
-              <Tooltip title="Sign out">
+              <Tooltip title={t('common.signOut')}>
                 <IconButton
                   size="small"
                   onClick={() => {

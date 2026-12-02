@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   Card,
   CardContent,
   Checkbox,
@@ -12,14 +13,17 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import type { MenuItemDto, RoleItem } from '../types/portal';
 
 export const RbacPage: React.FC = () => {
   const { refreshUser } = useAuth();
+  const { t } = useTranslation();
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [menus, setMenus] = useState<MenuItemDto[]>([]);
+  const [error, setError] = useState('');
 
   const loadData = async () => {
     const [rRes, mRes] = await Promise.all([
@@ -35,14 +39,20 @@ export const RbacPage: React.FC = () => {
   }, []);
 
   const toggleMenu = async (role: RoleItem, menuCode: string) => {
+    setError('');
     const exists = role.allowedMenuCodes.includes(menuCode);
     const next = exists
       ? role.allowedMenuCodes.filter((c) => c !== menuCode)
       : [...role.allowedMenuCodes, menuCode];
 
-    await api.put(`/rbac/roles/${role.id}/menus`, { allowedMenuCodes: next });
-    await loadData();
-    await refreshUser();
+    try {
+      await api.put(`/rbac/roles/${role.id}/menus`, { allowedMenuCodes: next });
+      await loadData();
+      await refreshUser();
+    } catch (err: unknown) {
+      const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+      setError(t(`errors.${code || 'UNKNOWN'}`, { defaultValue: t('errors.UNKNOWN') }));
+    }
   };
 
   return (
@@ -50,19 +60,25 @@ export const RbacPage: React.FC = () => {
       <CardContent>
         <Stack sx={{ mb: 2 }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-            Role & Menu Access Matrix
+            {t('rbac.title')}
           </Typography>
           <Typography variant="caption" sx={{ color: '#64748b' }}>
-            Every permission toggle is persisted to the database and recorded in the Global Audit Trail
+            {t('rbac.subtitle')}
           </Typography>
         </Stack>
+
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
+            {error}
+          </Alert>
+        )}
 
         <Table size="small">
           <TableHead>
             <TableRow sx={{ backgroundColor: '#f8fafc' }}>
-              <TableCell sx={{ fontWeight: 700 }}>Role</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Description</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>Allowed Modules</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>{t('rbac.role')}</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>{t('rbac.description')}</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>{t('rbac.allowedModules')}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -83,7 +99,11 @@ export const RbacPage: React.FC = () => {
                             onChange={() => toggleMenu(role, m.code)}
                           />
                         }
-                        label={<Typography variant="caption" sx={{ fontWeight: 600 }}>{m.title}</Typography>}
+                        label={
+                          <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                            {t(`menus.${m.code}`, { defaultValue: m.title })}
+                          </Typography>
+                        }
                       />
                     ))}
                   </Stack>

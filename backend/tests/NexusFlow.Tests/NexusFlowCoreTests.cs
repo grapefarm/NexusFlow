@@ -318,4 +318,32 @@ public class NexusFlowCoreTests
         Assert.DoesNotContain("TMP-", log.NewValuesJson ?? string.Empty);
         Assert.DoesNotContain("TMP-", log.Summary);
     }
+
+    [Fact]
+    public async Task LedgerExport_SupportsJapaneseAndEnglishHeaders_AndFallbacksUnsupportedLocaleToEnglish()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var service = new LedgerService(db);
+        var req = new LedgerQueryRequest("1102", "1102", new DateTime(2026, 11, 1), new DateTime(2026, 11, 30), false);
+
+        var enBytes = await service.ExportExcelAsync(req, "en");
+        var jaBytes = await service.ExportExcelAsync(req, "ja");
+        var fallbackBytes = await service.ExportExcelAsync(req, "fr-FR");
+
+        using var enWb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(enBytes));
+        using var jaWb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(jaBytes));
+        using var fbWb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(fallbackBytes));
+
+        var enHeader1 = enWb.Worksheets.First().Cell(4, 1).GetString();
+        var jaHeader1 = jaWb.Worksheets.First().Cell(4, 1).GetString();
+        var fbHeader1 = fbWb.Worksheets.First().Cell(4, 1).GetString();
+
+        Assert.Equal("Account No", enHeader1);
+        Assert.NotEqual(enHeader1, jaHeader1);
+        Assert.Equal("勘定科目コード", jaHeader1);
+        Assert.Equal(enHeader1, fbHeader1);
+    }
 }
