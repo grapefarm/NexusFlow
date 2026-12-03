@@ -1,5 +1,7 @@
 # NexusFlow — Enterprise Operations & Manufacturing Portal
 
+[![CI](https://github.com/grapefarm/NexusFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/grapefarm/NexusFlow/actions/workflows/ci.yml)
+
 A full-stack **Operations, Manufacturing (BOM/MRP), Financial Ledger, and RBAC Audit Platform** built with **.NET 8**, **Entity Framework Core**, **PostgreSQL / SQLite**, and **React + TypeScript + MUI**.
 
 > **Portfolio Highlight:** Designed for zero-friction evaluation — runs out-of-the-box with an automatic idempotent `DataSeeder` (realistic anonymized hardware manufacturing & financial dataset) and supports both **PostgreSQL (via Docker Compose)** and **zero-setup local SQLite**.
