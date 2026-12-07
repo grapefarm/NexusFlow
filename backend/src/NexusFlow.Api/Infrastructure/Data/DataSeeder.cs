@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NexusFlow.Api.Domain.Entities;
 using NexusFlow.Api.Infrastructure.Auth;
+using NexusFlow.Api.Services;
 
 namespace NexusFlow.Api.Infrastructure.Data;
 
@@ -12,8 +13,17 @@ public static class DataSeeder
 {
     public static async Task SeedAsync(NexusFlowDbContext db)
     {
-        if (await db.Roles.AnyAsync())
-            return;
+        if (!await db.Roles.AnyAsync())
+        {
+            await SeedCoreDataAsync(db);
+        }
+
+        await EnsureInventoryMenuAndPermissionsAsync(db);
+        await EnsureOpeningInventoryAsync(db);
+    }
+
+    private static async Task SeedCoreDataAsync(NexusFlowDbContext db)
+    {
 
         var roles = new List<Role>
         {
@@ -21,15 +31,15 @@ public static class DataSeeder
             {
                 Code = "ADMIN",
                 Name = "System Administrator",
-                Description = "Full access to RBAC, Manufacturing BOM, Finance Ledger, and Audit Trail",
-                AllowedMenuCodesCsv = "DASHBOARD,BOM_EXPLORER,LEDGER_REPORT,AUDIT_LOGS,RBAC_ADMIN"
+                Description = "Full access to RBAC, Manufacturing BOM, Inventory, Finance Ledger, and Audit Trail",
+                AllowedMenuCodesCsv = "DASHBOARD,BOM_EXPLORER,INVENTORY_INQUIRY,LEDGER_REPORT,AUDIT_LOGS,RBAC_ADMIN"
             },
             new()
             {
                 Code = "PLANNER",
                 Name = "Production Planner",
-                Description = "Access to Dashboard, Multi-level BOM Explorer & Batch Calculator",
-                AllowedMenuCodesCsv = "DASHBOARD,BOM_EXPLORER"
+                Description = "Access to Dashboard, Multi-level BOM Explorer, Batch Calculator & Inventory Inquiry",
+                AllowedMenuCodesCsv = "DASHBOARD,BOM_EXPLORER,INVENTORY_INQUIRY"
             },
             new()
             {
@@ -48,7 +58,8 @@ public static class DataSeeder
             new() { Code = "BOM_EXPLORER", Title = "BOM & Batch Planner", RoutePath = "/bom", IconName = "AccountTree", SortOrder = 2 },
             new() { Code = "LEDGER_REPORT", Title = "General Ledger", RoutePath = "/ledger", IconName = "Assessment", SortOrder = 3 },
             new() { Code = "AUDIT_LOGS", Title = "Global Audit Trail", RoutePath = "/audit", IconName = "Policy", SortOrder = 4 },
-            new() { Code = "RBAC_ADMIN", Title = "Role & Access Matrix", RoutePath = "/rbac", IconName = "AdminPanelSettings", SortOrder = 5 }
+            new() { Code = "RBAC_ADMIN", Title = "Role & Access Matrix", RoutePath = "/rbac", IconName = "AdminPanelSettings", SortOrder = 5 },
+            new() { Code = "INVENTORY_INQUIRY", Title = "Inventory Inquiry", RoutePath = "/inventory", IconName = "Inventory2", SortOrder = 6 }
         };
         db.MenuItems.AddRange(menus);
 
@@ -133,9 +144,9 @@ public static class DataSeeder
         );
 
         db.WorkOrders.AddRange(
-            new WorkOrder { OrderNo = "WO-202611-0001", BomItemId = speakerPro.Id, PlannedQty = 120, Status = "Released", PlannedDate = new DateTime(2026, 11, 25, 0, 0, 0, DateTimeKind.Utc), Notes = "Q4 Retail Batch — Split into 2 full batches + 20 PCS tail batch" },
-            new WorkOrder { OrderNo = "WO-202611-0002", BomItemId = hubMini.Id, PlannedQty = 250, Status = "Planned", PlannedDate = new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc), Notes = "Enterprise IoT Pilot Rollout" },
-            new WorkOrder { OrderNo = "WO-202612-0003", BomItemId = speakerPro.Id, PlannedQty = 50, Status = "Completed", PlannedDate = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), Notes = "Standard single-batch build" }
+            new WorkOrder { OrderNo = "WO-202611-0001", BomItemId = speakerPro.Id, PlannedQty = 120, CompletedQty = 0m, Status = WorkOrderStatus.Released, PlannedDate = new DateTime(2026, 11, 25, 0, 0, 0, DateTimeKind.Utc), ReleasedAt = new DateTime(2026, 11, 25, 8, 0, 0, DateTimeKind.Utc), Notes = "Q4 Retail Batch — Split into 2 full batches + 20 PCS tail batch" },
+            new WorkOrder { OrderNo = "WO-202611-0002", BomItemId = hubMini.Id, PlannedQty = 250, CompletedQty = 0m, Status = WorkOrderStatus.Planned, PlannedDate = new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc), Notes = "Enterprise IoT Pilot Rollout" },
+            new WorkOrder { OrderNo = "WO-202612-0003", BomItemId = speakerPro.Id, PlannedQty = 50, CompletedQty = 50m, Status = WorkOrderStatus.Completed, PlannedDate = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), ReleasedAt = new DateTime(2026, 12, 1, 1, 0, 0, DateTimeKind.Utc), CompletedAt = new DateTime(2026, 12, 1, 6, 30, 0, DateTimeKind.Utc), Notes = "Standard single-batch build" }
         );
 
         var accounts = new List<LedgerAccount>
@@ -158,5 +169,81 @@ public static class DataSeeder
         );
 
         await db.SaveChangesAsync();
+    }
+
+    private static async Task EnsureInventoryMenuAndPermissionsAsync(NexusFlowDbContext db)
+    {
+        if (!await db.MenuItems.AnyAsync(m => m.Code == "INVENTORY_INQUIRY"))
+        {
+            db.MenuItems.Add(new MenuItem
+            {
+                Code = "INVENTORY_INQUIRY",
+                Title = "Inventory Inquiry",
+                RoutePath = "/inventory",
+                IconName = "Inventory2",
+                SortOrder = 6
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var rolesToUpdate = await db.Roles
+            .Where(r => r.Code == "ADMIN" || r.Code == "PLANNER")
+            .ToListAsync();
+
+        var changed = false;
+        foreach (var role in rolesToUpdate)
+        {
+            var codes = role.AllowedMenuCodesCsv
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+            if (!codes.Contains("INVENTORY_INQUIRY", StringComparer.OrdinalIgnoreCase))
+            {
+                codes.Add("INVENTORY_INQUIRY");
+                role.AllowedMenuCodesCsv = string.Join(",", codes);
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync();
+        }
+    }
+
+    private static async Task EnsureOpeningInventoryAsync(NexusFlowDbContext db)
+    {
+        if (await db.InventoryBalances.AnyAsync())
+            return;
+
+        // Deliberately set some raw materials (e.g. IC-DSP-880, CAP-470UF, PCB-MCU-M4) below typical
+        // batch demand so Phase 3 MRP shortage calculations demonstrate real material deficits.
+        var openingStockByCode = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["NX-SPK-PRO"] = 35m,
+            ["NX-HUB-MINI"] = 40m,
+            ["NX-MOD-AMP"] = 25m,
+            ["IC-DSP-880"] = 80m,
+            ["PCB-AMP-V2"] = 200m,
+            ["CAP-470UF"] = 300m,
+            ["ENC-ALU-01"] = 180m,
+            ["SPK-DRV-50"] = 260m,
+            ["PCB-MCU-M4"] = 60m,
+            ["ENC-ABS-02"] = 150m
+        };
+
+        var items = await db.BomItems.AsNoTracking().ToListAsync();
+        var inventoryService = new InventoryService(db);
+
+        foreach (var item in items)
+        {
+            var qty = openingStockByCode.GetValueOrDefault(item.ItemCode, 100m);
+            await inventoryService.PostAsync(
+                item.Id,
+                InventoryTxnType.Opening,
+                qty,
+                workOrderId: null,
+                refNo: "OPENING-202612",
+                createdBy: "seed");
+        }
     }
 }

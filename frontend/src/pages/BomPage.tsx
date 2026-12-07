@@ -120,13 +120,30 @@ export const BomPage: React.FC = () => {
     await loadWorkOrders();
   };
 
-  const handleAdvanceStatus = async (id: number) => {
+  const handleTransitionStatus = async (id: number, action: 'release' | 'cancel' | 'close') => {
     setError('');
     try {
-      await api.patch(`/bom/work-orders/${id}/advance`);
+      await api.patch(`/bom/work-orders/${id}/${action}`);
       await loadWorkOrders();
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, t));
+    }
+  };
+
+  const getStatusColor = (status: string): 'default' | 'primary' | 'warning' | 'success' | 'error' | 'info' => {
+    switch (status) {
+      case 'Released':
+        return 'primary';
+      case 'InProgress':
+        return 'warning';
+      case 'Completed':
+        return 'success';
+      case 'Cancelled':
+        return 'error';
+      case 'Closed':
+        return 'info';
+      default:
+        return 'default';
     }
   };
 
@@ -303,19 +320,57 @@ export const BomPage: React.FC = () => {
                     <Chip
                       size="small"
                       label={t(`bom.statuses.${wo.status}`, { defaultValue: wo.status })}
-                      color={wo.status === 'Completed' ? 'success' : wo.status === 'Released' ? 'primary' : 'default'}
+                      color={getStatusColor(wo.status)}
                     />
                   </TableCell>
                   <TableCell>{wo.notes}</TableCell>
                   <TableCell align="right">
-                    <Button
-                      size="small"
-                      disabled={wo.status === 'Completed'}
-                      onClick={() => handleAdvanceStatus(wo.id)}
-                      sx={{ textTransform: 'none' }}
-                    >
-                      {wo.status === 'Completed' ? t('bom.statuses.Completed') : t('bom.advanceStatus')}
-                    </Button>
+                    <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                      {wo.status === 'Planned' && (
+                        <>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={() => handleTransitionStatus(wo.id, 'release')}
+                            sx={{ textTransform: 'none' }}
+                          >
+                            {t('bom.release')}
+                          </Button>
+                          <Button
+                            size="small"
+                            color="error"
+                            onClick={() => handleTransitionStatus(wo.id, 'cancel')}
+                            sx={{ textTransform: 'none' }}
+                          >
+                            {t('bom.cancel')}
+                          </Button>
+                        </>
+                      )}
+                      {wo.status === 'Released' && (
+                        <Button
+                          size="small"
+                          color="error"
+                          onClick={() => handleTransitionStatus(wo.id, 'cancel')}
+                          sx={{ textTransform: 'none' }}
+                        >
+                          {t('bom.cancel')}
+                        </Button>
+                      )}
+                      {wo.status === 'Completed' && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="info"
+                          onClick={() => handleTransitionStatus(wo.id, 'close')}
+                          sx={{ textTransform: 'none' }}
+                        >
+                          {t('bom.close')}
+                        </Button>
+                      )}
+                      {wo.status !== 'Planned' && wo.status !== 'Released' && wo.status !== 'Completed' && (
+                        <Typography variant="caption" sx={{ color: '#94a3b8' }}>—</Typography>
+                      )}
+                    </Stack>
                   </TableCell>
                 </TableRow>
               ))}

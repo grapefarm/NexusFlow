@@ -31,7 +31,7 @@ public class DashboardController : ControllerBase
             ? await _db.BomItems.CountAsync(i => i.ItemType == "Finished")
             : null;
         int? activeWorkOrders = canViewBom
-            ? await _db.WorkOrders.CountAsync(w => w.Status != "Completed")
+            ? await _db.WorkOrders.CountAsync(w => WorkOrderStatus.Active.Contains(w.Status))
             : null;
         int? ledgerEntries = canViewLedger
             ? await _db.LedgerEntries.CountAsync()

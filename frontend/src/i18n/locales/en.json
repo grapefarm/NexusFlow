@@ -10,7 +10,8 @@
     "BOM_EXPLORER": "BOM & Batch Planner",
     "LEDGER_REPORT": "General Ledger",
     "AUDIT_LOGS": "Global Audit Trail",
-    "RBAC_ADMIN": "Role & Access Matrix"
+    "RBAC_ADMIN": "Role & Access Matrix",
+    "INVENTORY_INQUIRY": "Inventory Inquiry"
   },
   "login": {
     "subtitle": "Operations & Manufacturing Portal",
@@ -59,11 +60,46 @@
     "status": "Status",
     "notes": "Notes",
     "action": "Action",
-    "advanceStatus": "Advance Status",
+    "release": "Release",
+    "cancel": "Cancel",
+    "close": "Close",
     "statuses": {
       "Planned": "Planned",
       "Released": "Released",
-      "Completed": "Completed"
+      "InProgress": "In Progress",
+      "Completed": "Completed",
+      "Cancelled": "Cancelled",
+      "Closed": "Closed"
+    }
+  },
+  "inventory": {
+    "title": "Inventory On-Hand Balances",
+    "subtitle": "Real-time item balances with optimistic concurrency version tracking and immutable transaction ledger",
+    "tipDrawer": "Click any item row to inspect its immutable stock transaction ledger",
+    "itemCode": "Item Code",
+    "itemName": "Item Name",
+    "itemType": "Type",
+    "onHandQty": "On-Hand Qty",
+    "unit": "Unit",
+    "version": "Version",
+    "drawerTitle": "Stock Ledger — {{code}}",
+    "txnDate": "Local Time",
+    "txnType": "Type",
+    "qty": "Qty",
+    "balanceAfter": "Balance After",
+    "refNo": "Ref No",
+    "createdBy": "Created By",
+    "noTransactions": "No inventory transactions recorded.",
+    "types": {
+      "Finished": "Finished",
+      "SubAssembly": "Sub-Assembly",
+      "RawMaterial": "Raw Material"
+    },
+    "txnTypes": {
+      "Opening": "Opening",
+      "Issue": "Issue",
+      "FgReceipt": "FG Receipt",
+      "Adjust": "Adjust"
     }
   },
   "ledger": {
@@ -123,6 +159,7 @@
     "INVALID_CREDENTIALS": "Invalid credentials. Please use one of the demo accounts below.",
     "UNAUTHORIZED": "Authentication required. Please sign in again.",
     "WORK_ORDER_COMPLETED": "Completed work order cannot be advanced further.",
+    "WO_INVALID_TRANSITION": "Work order status transition is not allowed from its current state.",
     "ADMIN_RBAC_REQUIRED": "ADMIN role must retain RBAC_ADMIN permission.",
     "UNKNOWN": "An unexpected error occurred. Please try again."
   }

@@ -136,6 +136,31 @@ public class BomService
         );
     }
 
+    private static readonly Dictionary<string, HashSet<string>> AllowedTransitions = new(StringComparer.Ordinal)
+    {
+        [WorkOrderStatus.Planned] = [WorkOrderStatus.Released, WorkOrderStatus.Cancelled],
+        [WorkOrderStatus.Released] = [WorkOrderStatus.Cancelled], // InProgress triggered by material issue (Phase 2)
+        [WorkOrderStatus.InProgress] = [], // Completed triggered by FG receipt (Phase 2)
+        [WorkOrderStatus.Completed] = [WorkOrderStatus.Closed],
+        [WorkOrderStatus.Cancelled] = [],
+        [WorkOrderStatus.Closed] = []
+    };
+
+    private static WorkOrderDto ToWorkOrderDto(WorkOrder w, string itemCode, string itemName) => new(
+        w.Id,
+        w.OrderNo,
+        w.BomItemId,
+        itemCode,
+        itemName,
+        w.PlannedQty,
+        w.CompletedQty,
+        w.Status,
+        w.PlannedDate,
+        w.ReleasedAt,
+        w.CompletedAt,
+        w.Notes
+    );
+
     public async Task<List<WorkOrderDto>> GetWorkOrdersAsync()
     {
         return await _db.WorkOrders
@@ -149,8 +174,11 @@ public class BomService
                 w.BomItem.ItemCode,
                 w.BomItem.ItemName,
                 w.PlannedQty,
+                w.CompletedQty,
                 w.Status,
                 w.PlannedDate,
+                w.ReleasedAt,
+                w.CompletedAt,
                 w.Notes
             ))
             .ToListAsync();
@@ -201,46 +229,28 @@ public class BomService
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
 
-        return new WorkOrderDto(
-            entity.Id,
-            entity.OrderNo,
-            entity.BomItemId,
-            item.ItemCode,
-            item.ItemName,
-            entity.PlannedQty,
-            entity.Status,
-            entity.PlannedDate,
-            entity.Notes
-        );
+        return ToWorkOrderDto(entity, item.ItemCode, item.ItemName);
     }
 
-    public async Task<(WorkOrderDto? WorkOrder, bool IsCompletedConflict)> AdvanceWorkOrderStatusAsync(int id)
+    public async Task<(WorkOrderDto? WorkOrder, bool IsInvalidTransition, string? ErrorMessage)> TransitionWorkOrderStatusAsync(
+        int id,
+        string targetStatus)
     {
         var entity = await _db.WorkOrders.Include(w => w.BomItem).FirstOrDefaultAsync(w => w.Id == id);
-        if (entity is null) return (null, false);
+        if (entity is null) return (null, false, null);
 
-        if (entity.Status == "Completed")
-            return (null, true);
-
-        entity.Status = entity.Status switch
+        if (!AllowedTransitions.TryGetValue(entity.Status, out var allowed) || !allowed.Contains(targetStatus))
         {
-            "Planned" => "Released",
-            "Released" => "Completed",
-            _ => throw new InvalidOperationException($"Unsupported work order status: {entity.Status}")
-        };
+            return (null, true, $"Cannot transition work order from {entity.Status} to {targetStatus}.");
+        }
+
+        entity.Status = targetStatus;
+        if (targetStatus == WorkOrderStatus.Released)
+        {
+            entity.ReleasedAt = DateTime.UtcNow;
+        }
         await _db.SaveChangesAsync();
 
-        var dto = new WorkOrderDto(
-            entity.Id,
-            entity.OrderNo,
-            entity.BomItemId,
-            entity.BomItem.ItemCode,
-            entity.BomItem.ItemName,
-            entity.PlannedQty,
-            entity.Status,
-            entity.PlannedDate,
-            entity.Notes
-        );
-        return (dto, false);
+        return (ToWorkOrderDto(entity, entity.BomItem.ItemCode, entity.BomItem.ItemName), false, null);
     }
 }

@@ -156,41 +156,74 @@ public class NexusFlowCoreTests
     }
 
     [Fact]
-    public async Task WorkOrder_Lifecycle_StopsAtCompletedWith409_AndUsesIdBasedOrderNo()
+    public async Task WorkOrder_StateMachine_SupportsReleaseCancelClose_AndRejectsInvalidTransitionsWith409()
     {
-        await using var factory = new WebApplicationFactory<Program>();
-        using var client = factory.CreateClient();
+        var tempDb = Path.Combine(Path.GetTempPath(), $"nexusflow_test_{Guid.NewGuid():N}.db");
+        try
+        {
+            await using var factory = new WebApplicationFactory<Program>()
+                .WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={tempDb}"));
+            using var client = factory.CreateClient();
 
-        var plannerLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.planner", "Demo@1234"));
-        plannerLogin.EnsureSuccessStatusCode();
-        var plannerAuth = await plannerLogin.Content.ReadFromJsonAsync<LoginResponse>();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", plannerAuth!.Token);
+            var plannerLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.planner", "Demo@1234"));
+            plannerLogin.EnsureSuccessStatusCode();
+            var plannerAuth = await plannerLogin.Content.ReadFromJsonAsync<LoginResponse>();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", plannerAuth!.Token);
 
-        var items = await client.GetFromJsonAsync<List<BomItemDto>>("/api/bom/items");
-        Assert.NotNull(items);
-        var finishedItem = items!.First(i => i.ItemCode == "NX-SPK-PRO");
+            var items = await client.GetFromJsonAsync<List<BomItemDto>>("/api/bom/items");
+            Assert.NotNull(items);
+            var finishedItem = items!.First(i => i.ItemCode == "NX-SPK-PRO");
 
-        var createRes = await client.PostAsJsonAsync(
-            "/api/bom/work-orders",
-            new CreateWorkOrderRequest(finishedItem.Id, 50m, DateTime.UtcNow.Date, "Lifecycle test"));
-        createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<WorkOrderDto>();
-        Assert.NotNull(created);
-        Assert.Equal($"WO-{DateTime.UtcNow:yyyyMM}-{created!.Id:D4}", created.OrderNo);
-        Assert.Equal("Planned", created.Status);
+            var createRes = await client.PostAsJsonAsync(
+                "/api/bom/work-orders",
+                new CreateWorkOrderRequest(finishedItem.Id, 50m, DateTime.UtcNow.Date, "Lifecycle test"));
+            createRes.EnsureSuccessStatusCode();
+            var created = await createRes.Content.ReadFromJsonAsync<WorkOrderDto>();
+            Assert.NotNull(created);
+            Assert.Equal($"WO-{DateTime.UtcNow:yyyyMM}-{created!.Id:D4}", created.OrderNo);
+            Assert.Equal("Planned", created.Status);
 
-        var relRes = await client.PatchAsync($"/api/bom/work-orders/{created.Id}/advance", null);
-        relRes.EnsureSuccessStatusCode();
-        var released = await relRes.Content.ReadFromJsonAsync<WorkOrderDto>();
-        Assert.Equal("Released", released!.Status);
+            // Invalid: Planned -> Close
+            var badCloseRes = await client.PatchAsync($"/api/bom/work-orders/{created.Id}/close", null);
+            Assert.Equal(HttpStatusCode.Conflict, badCloseRes.StatusCode);
+            var badCloseBody = await badCloseRes.Content.ReadAsStringAsync();
+            Assert.Contains("WO_INVALID_TRANSITION", badCloseBody);
 
-        var compRes = await client.PatchAsync($"/api/bom/work-orders/{created.Id}/advance", null);
-        compRes.EnsureSuccessStatusCode();
-        var completed = await compRes.Content.ReadFromJsonAsync<WorkOrderDto>();
-        Assert.Equal("Completed", completed!.Status);
+            // Valid: Planned -> Release
+            var relRes = await client.PatchAsync($"/api/bom/work-orders/{created.Id}/release", null);
+            relRes.EnsureSuccessStatusCode();
+            var released = await relRes.Content.ReadFromJsonAsync<WorkOrderDto>();
+            Assert.Equal("Released", released!.Status);
+            Assert.NotNull(released.ReleasedAt);
 
-        var conflictRes = await client.PatchAsync($"/api/bom/work-orders/{created.Id}/advance", null);
-        Assert.Equal(HttpStatusCode.Conflict, conflictRes.StatusCode);
+            // Invalid: Released -> Release
+            var badRelRes = await client.PatchAsync($"/api/bom/work-orders/{created.Id}/release", null);
+            Assert.Equal(HttpStatusCode.Conflict, badRelRes.StatusCode);
+
+            // Valid: Released -> Cancel
+            var cancelRes = await client.PatchAsync($"/api/bom/work-orders/{created.Id}/cancel", null);
+            cancelRes.EnsureSuccessStatusCode();
+            var cancelled = await cancelRes.Content.ReadFromJsonAsync<WorkOrderDto>();
+            Assert.Equal("Cancelled", cancelled!.Status);
+
+            // Valid: Completed (seeded WO-202612-0003) -> Close, then Closed -> Cancel rejected
+            var workOrders = await client.GetFromJsonAsync<List<WorkOrderDto>>("/api/bom/work-orders");
+            var completedSeed = workOrders!.First(w => w.OrderNo == "WO-202612-0003");
+            var closeRes = await client.PatchAsync($"/api/bom/work-orders/{completedSeed.Id}/close", null);
+            closeRes.EnsureSuccessStatusCode();
+            var closed = await closeRes.Content.ReadFromJsonAsync<WorkOrderDto>();
+            Assert.Equal("Closed", closed!.Status);
+
+            var badCancelAfterClose = await client.PatchAsync($"/api/bom/work-orders/{completedSeed.Id}/cancel", null);
+            Assert.Equal(HttpStatusCode.Conflict, badCancelAfterClose.StatusCode);
+        }
+        finally
+        {
+            if (File.Exists(tempDb))
+            {
+                try { File.Delete(tempDb); } catch { /* ignore SQLite pool lock on Windows */ }
+            }
+        }
     }
 
     [Fact]
@@ -358,5 +391,83 @@ public class NexusFlowCoreTests
         Assert.DoesNotContain("Opening Balance", jaSummaryTexts);
         Assert.DoesNotContain("Account Subtotal", jaSummaryTexts);
         Assert.Equal("自国通貨借方", jaSheet.Cell(4, 8).GetString());
+    }
+
+    [Fact]
+    public async Task Inventory_OpeningSeed_BalanceEqualsTransactionSum()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var balances = await db.InventoryBalances.AsNoTracking().ToListAsync();
+        Assert.NotEmpty(balances);
+
+        foreach (var bal in balances)
+        {
+            var qtys = await db.InventoryTransactions
+                .Where(t => t.ItemId == bal.ItemId)
+                .Select(t => t.Qty)
+                .ToListAsync();
+            Assert.Equal(qtys.Sum(), bal.OnHandQty);
+        }
+    }
+
+    [Fact]
+    public async Task Inventory_OptimisticConcurrency_ThrowsDbUpdateConcurrencyException_OnSqlite()
+    {
+        var (db1, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db1;
+
+        var options2 = new DbContextOptionsBuilder<NexusFlowDbContext>()
+            .UseSqlite(conn)
+            .AddInterceptors(new AuditSaveChangesInterceptor(new HttpContextAccessor()))
+            .Options;
+        await using var db2 = new NexusFlowDbContext(options2);
+
+        var item = await db1.BomItems.FirstAsync(i => i.ItemCode == "CAP-470UF");
+
+        var b1 = await db1.InventoryBalances.FirstAsync(b => b.ItemId == item.Id);
+        var b2 = await db2.InventoryBalances.FirstAsync(b => b.ItemId == item.Id);
+        Assert.Equal(b1.Version, b2.Version);
+
+        b1.OnHandQty -= 10m;
+        b1.Version += 1;
+        await db1.SaveChangesAsync();
+
+        b2.OnHandQty -= 5m;
+        b2.Version += 1;
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db2.SaveChangesAsync());
+    }
+
+    [SkippableFact]
+    public async Task Inventory_OptimisticConcurrency_PostgreSql_Optional()
+    {
+        var pgConn = Environment.GetEnvironmentVariable("NEXUSFLOW_PG_TEST_CONNECTION");
+        Skip.If(string.IsNullOrWhiteSpace(pgConn), "NEXUSFLOW_PG_TEST_CONNECTION is not set.");
+
+        var options = new DbContextOptionsBuilder<NexusFlowDbContext>()
+            .UseNpgsql(pgConn)
+            .AddInterceptors(new AuditSaveChangesInterceptor(new HttpContextAccessor()))
+            .Options;
+
+        await using var db1 = new NexusFlowDbContext(options);
+        await DatabaseInitializer.EnsureSchemaAsync(db1);
+        await DataSeeder.SeedAsync(db1);
+
+        await using var db2 = new NexusFlowDbContext(options);
+
+        var item = await db1.BomItems.FirstAsync(i => i.ItemCode == "CAP-470UF");
+        var b1 = await db1.InventoryBalances.FirstAsync(b => b.ItemId == item.Id);
+        var b2 = await db2.InventoryBalances.FirstAsync(b => b.ItemId == item.Id);
+
+        b1.OnHandQty += 1m;
+        b1.Version += 1;
+        await db1.SaveChangesAsync();
+
+        b2.OnHandQty += 1m;
+        b2.Version += 1;
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db2.SaveChangesAsync());
     }
 }

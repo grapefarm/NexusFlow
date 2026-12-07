@@ -28,6 +28,26 @@ public class BomComponent : IAuditableEntity
     public int Sequence { get; set; }
 }
 
+public static class WorkOrderStatus
+{
+    public const string Planned = "Planned";
+    public const string Released = "Released";
+    public const string InProgress = "InProgress";
+    public const string Completed = "Completed";
+    public const string Cancelled = "Cancelled";
+    public const string Closed = "Closed";
+
+    public static readonly string[] Active = [Planned, Released, InProgress];
+}
+
+public static class InventoryTxnType
+{
+    public const string Opening = "Opening";
+    public const string Issue = "Issue";
+    public const string FgReceipt = "FgReceipt";
+    public const string Adjust = "Adjust";
+}
+
 public class WorkOrder : IAuditableEntity
 {
     public int Id { get; set; }
@@ -35,7 +55,34 @@ public class WorkOrder : IAuditableEntity
     public int BomItemId { get; set; }
     public BomItem BomItem { get; set; } = null!;
     public decimal PlannedQty { get; set; }
-    public string Status { get; set; } = "Planned"; // Planned | Released | Completed
+    public decimal CompletedQty { get; set; }
+    public string Status { get; set; } = WorkOrderStatus.Planned;
     public DateTime PlannedDate { get; set; }
+    public DateTime? ReleasedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
     public string Notes { get; set; } = string.Empty;
+}
+
+public class InventoryBalance
+{
+    public int Id { get; set; }
+    public int ItemId { get; set; }
+    public BomItem Item { get; set; } = null!;
+    public decimal OnHandQty { get; set; }
+    public int Version { get; set; } = 1;
+}
+
+public class InventoryTransaction
+{
+    public int Id { get; set; }
+    public int ItemId { get; set; }
+    public BomItem Item { get; set; } = null!;
+    public string TxnType { get; set; } = InventoryTxnType.Opening;
+    public decimal Qty { get; set; }
+    public decimal BalanceAfter { get; set; }
+    public int? WorkOrderId { get; set; }
+    public WorkOrder? WorkOrder { get; set; }
+    public string RefNo { get; set; } = string.Empty;
+    public DateTime TxnDate { get; set; }
+    public string CreatedBy { get; set; } = string.Empty;
 }

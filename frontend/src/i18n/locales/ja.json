@@ -10,7 +10,8 @@
     "BOM_EXPLORER": "BOM展開・バッチ計算",
     "LEDGER_REPORT": "総勘定元帳",
     "AUDIT_LOGS": "監査ログ追跡",
-    "RBAC_ADMIN": "ロール権限マトリクス"
+    "RBAC_ADMIN": "ロール権限マトリクス",
+    "INVENTORY_INQUIRY": "在庫照会"
   },
   "login": {
     "subtitle": "企業業務・スマート製造ポータル",
@@ -59,11 +60,46 @@
     "status": "ステータス",
     "notes": "備考",
     "action": "操作",
-    "advanceStatus": "ステータス更新",
+    "release": "発行",
+    "cancel": "取消",
+    "close": "完了締め",
     "statuses": {
       "Planned": "計画済",
       "Released": "発行済",
-      "Completed": "完了"
+      "InProgress": "製造中",
+      "Completed": "完了",
+      "Cancelled": "取消済",
+      "Closed": "クローズ"
+    }
+  },
+  "inventory": {
+    "title": "現在庫残高一覧",
+    "subtitle": "楽観ロック（Version管理）と追記専用の在庫受払台帳によるリアルタイム在庫照会",
+    "tipDrawer": "品目行をクリックすると在庫受払台帳ドロワーが開きます",
+    "itemCode": "品目コード",
+    "itemName": "品目名",
+    "itemType": "区分",
+    "onHandQty": "現在庫数",
+    "unit": "単位",
+    "version": "バージョン",
+    "drawerTitle": "在庫受払台帳 — {{code}}",
+    "txnDate": "ローカル時刻",
+    "txnType": "取引区分",
+    "qty": "数量",
+    "balanceAfter": "取引後残高",
+    "refNo": "参照番号",
+    "createdBy": "実行者",
+    "noTransactions": "在庫取引履歴がありません。",
+    "types": {
+      "Finished": "製品",
+      "SubAssembly": "半製品",
+      "RawMaterial": "原材料"
+    },
+    "txnTypes": {
+      "Opening": "期首残高",
+      "Issue": "払出",
+      "FgReceipt": "完成入庫",
+      "Adjust": "在庫調整"
     }
   },
   "ledger": {
@@ -123,6 +159,7 @@
     "INVALID_CREDENTIALS": "ユーザー名またはパスワードが正しくありません。下のデモアカウントをご利用ください。",
     "UNAUTHORIZED": "認証が必要です。再度ログインしてください。",
     "WORK_ORDER_COMPLETED": "完了済みの製造指図はステータスを進められません。",
+    "WO_INVALID_TRANSITION": "現在のステータスからはこの状態遷移を実行できません。",
     "ADMIN_RBAC_REQUIRED": "ADMINロールからRBAC_ADMIN権限を削除することはできません。",
     "UNKNOWN": "予期しないエラーが発生しました。もう一度お試しください。"
   }

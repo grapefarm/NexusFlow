@@ -30,7 +30,11 @@ flowchart LR
 2. **Multi-Level BOM Explorer & Batch Material Calculator**
    - Recursive multi-level BOM tree explosion (`Finished -> SubAssembly -> RawMaterial`) with scrap-rate calculation.
    - Splits planned production quantities into **Full Batches** and **Tail Batch Ratios** (`e.g., 120 PCS = 2 x 50 + 20 (0.4x)`).
-   - Live Work Order creation (`WO-{yyyyMM}-{Id:D4}` using a globally monotonic DB identity sequence inside a transaction) and status lifecycle transitions (`Planned -> Released -> Completed`; advancing a `Completed` order returns `409 Conflict`).
+   - Live Work Order creation (`WO-{yyyyMM}-{Id:D4}` using a globally monotonic DB identity sequence inside a transaction) and allow-listed state-machine lifecycle (`Planned -> Released -> InProgress -> Completed -> Closed`, plus `Cancelled`; invalid transitions return `409 WO_INVALID_TRANSITION`).
+
+3. **Inventory & Work Order Lifecycle**
+   - `InventoryBalance` with optimistic concurrency (`Version` EF Core concurrency token) and append-only `InventoryTransaction` ledger (`Opening`, `Issue`, `FgReceipt`, `Adjust`) posted atomically via `InventoryService.PostAsync`.
+   - Dedicated **Inventory Inquiry** view with per-item transaction history drawer.
 
 3. **High-Density General Ledger & Native Excel Export**
    - Opening balance calculation, running balance with `DR`/`CR` indicators, optional multi-currency columns, and sticky table columns.

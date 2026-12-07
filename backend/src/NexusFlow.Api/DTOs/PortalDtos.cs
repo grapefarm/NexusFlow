@@ -80,9 +80,35 @@ public record WorkOrderDto(
     string ItemCode,
     string ItemName,
     decimal PlannedQty,
+    decimal CompletedQty,
     string Status,
     DateTime PlannedDate,
+    DateTime? ReleasedAt,
+    DateTime? CompletedAt,
     string Notes
+);
+
+public record InventoryBalanceDto(
+    int Id,
+    int ItemId,
+    string ItemCode,
+    string ItemName,
+    string ItemType,
+    string Unit,
+    decimal OnHandQty,
+    int Version
+);
+
+public record InventoryTransactionDto(
+    int Id,
+    int ItemId,
+    string TxnType,
+    decimal Qty,
+    decimal BalanceAfter,
+    int? WorkOrderId,
+    string RefNo,
+    DateTime TxnDate,
+    string CreatedBy
 );
 
 public record LedgerQueryRequest(

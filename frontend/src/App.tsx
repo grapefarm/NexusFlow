@@ -9,6 +9,7 @@ import { BomPage } from './pages/BomPage';
 import { LedgerPage } from './pages/LedgerPage';
 import { AuditPage } from './pages/AuditPage';
 import { RbacPage } from './pages/RbacPage';
+import { InventoryPage } from './pages/InventoryPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; requiredMenuCode?: string }> = ({
   children,
@@ -49,6 +50,14 @@ export function App() {
               element={
                 <ProtectedRoute requiredMenuCode="BOM_EXPLORER">
                   <BomPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="inventory"
+              element={
+                <ProtectedRoute requiredMenuCode="INVENTORY_INQUIRY">
+                  <InventoryPage />
                 </ProtectedRoute>
               }
             />

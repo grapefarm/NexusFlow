@@ -73,9 +73,35 @@ export interface WorkOrder {
   itemCode: string;
   itemName: string;
   plannedQty: number;
+  completedQty: number;
   status: string;
   plannedDate: string;
+  releasedAt?: string | null;
+  completedAt?: string | null;
   notes: string;
+}
+
+export interface InventoryBalanceItem {
+  id: number;
+  itemId: number;
+  itemCode: string;
+  itemName: string;
+  itemType: string;
+  unit: string;
+  onHandQty: number;
+  version: number;
+}
+
+export interface InventoryTransactionItem {
+  id: number;
+  itemId: number;
+  txnType: string;
+  qty: number;
+  balanceAfter: number;
+  workOrderId?: number | null;
+  refNo: string;
+  txnDate: string;
+  createdBy: string;
 }
 
 export interface LedgerAccountOption {

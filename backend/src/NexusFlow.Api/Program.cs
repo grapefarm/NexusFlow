@@ -32,6 +32,7 @@ builder.Services.AddDbContext<NexusFlowDbContext>((sp, options) =>
 });
 
 builder.Services.AddScoped<BomService>();
+builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<LedgerService>();
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "NexusFlow.Api";

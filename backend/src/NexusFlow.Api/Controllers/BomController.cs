@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using NexusFlow.Api.Domain.Entities;
 using NexusFlow.Api.DTOs;
 using NexusFlow.Api.Services;
 
@@ -45,12 +46,23 @@ public class BomController : ControllerBase
         return Ok(created);
     }
 
-    [HttpPatch("work-orders/{id:int}/advance")]
-    public async Task<ActionResult<WorkOrderDto>> AdvanceWorkOrder(int id)
+    [HttpPatch("work-orders/{id:int}/release")]
+    public Task<ActionResult<WorkOrderDto>> ReleaseWorkOrder(int id)
+        => TransitionAsync(id, WorkOrderStatus.Released);
+
+    [HttpPatch("work-orders/{id:int}/cancel")]
+    public Task<ActionResult<WorkOrderDto>> CancelWorkOrder(int id)
+        => TransitionAsync(id, WorkOrderStatus.Cancelled);
+
+    [HttpPatch("work-orders/{id:int}/close")]
+    public Task<ActionResult<WorkOrderDto>> CloseWorkOrder(int id)
+        => TransitionAsync(id, WorkOrderStatus.Closed);
+
+    private async Task<ActionResult<WorkOrderDto>> TransitionAsync(int id, string targetStatus)
     {
-        var (updated, isCompletedConflict) = await _bomService.AdvanceWorkOrderStatusAsync(id);
-        if (isCompletedConflict)
-            return Conflict(new { code = "WORK_ORDER_COMPLETED", message = "Completed work order cannot be advanced." });
+        var (updated, isInvalidTransition, errorMessage) = await _bomService.TransitionWorkOrderStatusAsync(id, targetStatus);
+        if (isInvalidTransition)
+            return Conflict(new { code = "WO_INVALID_TRANSITION", message = errorMessage });
         if (updated is null) return NotFound();
         return Ok(updated);
     }

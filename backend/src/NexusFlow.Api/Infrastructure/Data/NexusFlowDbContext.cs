@@ -33,6 +33,8 @@ public class NexusFlowDbContext : DbContext
     public DbSet<BomItem> BomItems => Set<BomItem>();
     public DbSet<BomComponent> BomComponents => Set<BomComponent>();
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+    public DbSet<InventoryBalance> InventoryBalances => Set<InventoryBalance>();
+    public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
     public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -94,6 +96,33 @@ public class NexusFlowDbContext : DbContext
         {
             entity.HasIndex(w => w.OrderNo).IsUnique();
             entity.Property(w => w.PlannedQty).HasPrecision(18, 4);
+            entity.Property(w => w.CompletedQty).HasPrecision(18, 4);
+        });
+
+        modelBuilder.Entity<InventoryBalance>(entity =>
+        {
+            entity.HasIndex(b => b.ItemId).IsUnique();
+            entity.HasOne(b => b.Item)
+                  .WithMany()
+                  .HasForeignKey(b => b.ItemId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.Property(b => b.OnHandQty).HasPrecision(18, 4);
+            entity.Property(b => b.Version).IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<InventoryTransaction>(entity =>
+        {
+            entity.HasIndex(t => new { t.ItemId, t.TxnDate });
+            entity.HasOne(t => t.Item)
+                  .WithMany()
+                  .HasForeignKey(t => t.ItemId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(t => t.WorkOrder)
+                  .WithMany()
+                  .HasForeignKey(t => t.WorkOrderId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.Property(t => t.Qty).HasPrecision(18, 4);
+            entity.Property(t => t.BalanceAfter).HasPrecision(18, 4);
         });
 
         modelBuilder.Entity<LedgerAccount>(entity =>

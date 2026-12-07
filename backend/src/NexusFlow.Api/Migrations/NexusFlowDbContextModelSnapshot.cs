@@ -142,6 +142,79 @@ namespace NexusFlow.Api.Migrations
                     b.ToTable("BomItems");
                 });
 
+            modelBuilder.Entity("NexusFlow.Api.Domain.Entities.InventoryBalance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("OnHandQty")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId")
+                        .IsUnique();
+
+                    b.ToTable("InventoryBalances");
+                });
+
+            modelBuilder.Entity("NexusFlow.Api.Domain.Entities.InventoryTransaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("BalanceAfter")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Qty")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("RefNo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("TxnDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TxnType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("WorkOrderId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId");
+
+                    b.HasIndex("ItemId", "TxnDate");
+
+                    b.ToTable("InventoryTransactions");
+                });
+
             modelBuilder.Entity("NexusFlow.Api.Domain.Entities.LedgerAccount", b =>
                 {
                     b.Property<int>("Id")
@@ -401,6 +474,13 @@ namespace NexusFlow.Api.Migrations
                     b.Property<int>("BomItemId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("CompletedQty")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<string>("Notes")
                         .IsRequired()
                         .HasColumnType("text");
@@ -415,6 +495,9 @@ namespace NexusFlow.Api.Migrations
                     b.Property<decimal>("PlannedQty")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -447,6 +530,35 @@ namespace NexusFlow.Api.Migrations
                     b.Navigation("ChildItem");
 
                     b.Navigation("ParentItem");
+                });
+
+            modelBuilder.Entity("NexusFlow.Api.Domain.Entities.InventoryBalance", b =>
+                {
+                    b.HasOne("NexusFlow.Api.Domain.Entities.BomItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+                });
+
+            modelBuilder.Entity("NexusFlow.Api.Domain.Entities.InventoryTransaction", b =>
+                {
+                    b.HasOne("NexusFlow.Api.Domain.Entities.BomItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NexusFlow.Api.Domain.Entities.WorkOrder", "WorkOrder")
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Item");
+
+                    b.Navigation("WorkOrder");
                 });
 
             modelBuilder.Entity("NexusFlow.Api.Domain.Entities.User", b =>

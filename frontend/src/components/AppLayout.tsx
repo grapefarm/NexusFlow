@@ -18,6 +18,7 @@ import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import PolicyIcon from '@mui/icons-material/Policy';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
+import Inventory2Icon from '@mui/icons-material/Inventory2';
 import LogoutIcon from '@mui/icons-material/Logout';
 import HubIcon from '@mui/icons-material/Hub';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -37,6 +38,8 @@ const renderMenuIcon = (name: string) => {
       return <PolicyIcon fontSize="small" />;
     case 'AdminPanelSettings':
       return <AdminPanelSettingsIcon fontSize="small" />;
+    case 'Inventory2':
+      return <Inventory2Icon fontSize="small" />;
     default:
       return <DashboardIcon fontSize="small" />;
   }
