@@ -99,7 +99,8 @@ Swagger UI (Development only): `http://localhost:5088/swagger`
 > - **SQLite** (local dev & tests) uses `EnsureCreatedAsync()` for zero-setup startup. If you pull schema updates and already have a local `nexusflow.db` file, delete `nexusflow.db` before restarting so it is recreated cleanly.
 > - **Optional PostgreSQL Integration Test:** Set `NEXUSFLOW_PG_TEST_CONNECTION` to a PostgreSQL connection string and run `dotnet test` to verify migrations, seeding, and ledger queries against PostgreSQL (skipped automatically when unset).
 
-### 2. Start Frontend (React + Vite)
+### 2. Start Frontend (React + Vite — Node.js 24 LTS)
+Requires **Node.js 24 LTS** (see [`.nvmrc`](.nvmrc)):
 ```bash
 cd frontend
 npm install

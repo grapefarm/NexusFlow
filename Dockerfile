@@ -1,5 +1,5 @@
 # Stage 1: Build React SPA (uses default baseURL '/api' for same-origin serving)
-FROM node:20-alpine AS web-build
+FROM node:24-alpine AS web-build
 WORKDIR /web
 COPY frontend/package*.json ./
 RUN npm ci
