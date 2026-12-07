@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -741,5 +742,54 @@ public class NexusFlowCoreTests
         var res2 = await svc2.IssueWorkOrderAsync(wo2.Id);
         Assert.Equal(409, res2.StatusCode);
         Assert.Equal("INV_CONCURRENCY_CONFLICT", res2.ErrorCode);
+    }
+
+    [Fact]
+    public async Task ProductionSpaFallback_Returns404JsonForUnknownApi_AndServesSpaForDeepLinks()
+    {
+        var tempDb = Path.Combine(Path.GetTempPath(), $"nexusflow_prod_{Guid.NewGuid():N}.db");
+        var tempWebRoot = Path.Combine(Path.GetTempPath(), $"nexusflow_wwwroot_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempWebRoot);
+        await File.WriteAllTextAsync(Path.Combine(tempWebRoot, "index.html"), "<!doctype html><html><body>NexusFlow SPA</body></html>");
+
+        try
+        {
+            await using var factory = new WebApplicationFactory<Program>()
+                .WithWebHostBuilder(b =>
+                {
+                    b.UseEnvironment("Production");
+                    b.UseWebRoot(tempWebRoot);
+                    b.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={tempDb}");
+                    b.UseSetting("Jwt:Key", "ProductionTestSigningKeyAtLeast32CharactersLong");
+                });
+            using var client = factory.CreateClient();
+
+            var unknownApiRes = await client.GetAsync("/api/unknown");
+            Assert.Equal(HttpStatusCode.NotFound, unknownApiRes.StatusCode);
+            Assert.Equal("application/json", unknownApiRes.Content.Headers.ContentType?.MediaType);
+            var unknownBody = await unknownApiRes.Content.ReadAsStringAsync();
+            Assert.Contains("API_NOT_FOUND", unknownBody);
+
+            var healthRes = await client.GetAsync("/health");
+            Assert.Equal(HttpStatusCode.OK, healthRes.StatusCode);
+            Assert.Equal("application/json", healthRes.Content.Headers.ContentType?.MediaType);
+
+            var spaRes = await client.GetAsync("/inventory");
+            Assert.Equal(HttpStatusCode.OK, spaRes.StatusCode);
+            Assert.Equal("text/html", spaRes.Content.Headers.ContentType?.MediaType);
+            Assert.Contains("NexusFlow SPA", await spaRes.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(tempDb))
+            {
+                try { File.Delete(tempDb); } catch { /* ignore */ }
+            }
+            if (Directory.Exists(tempWebRoot))
+            {
+                try { Directory.Delete(tempWebRoot, recursive: true); } catch { /* ignore */ }
+            }
+        }
     }
 }

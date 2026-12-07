@@ -97,6 +97,20 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
+if (!app.Environment.IsDevelopment())
+{
+    try
+    {
+        app.Services.GetRequiredService<JwtKeyProvider>().GetSigningKeyBytes();
+    }
+    catch (InvalidOperationException ex)
+    {
+        app.Logger.LogCritical("{Message}", ex.Message);
+        Environment.ExitCode = 1;
+        return;
+    }
+}
+
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<NexusFlowDbContext>();
@@ -120,14 +134,24 @@ if (enableSwagger)
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-app.UseDefaultFiles();
-app.UseStaticFiles();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", utc = DateTime.UtcNow }));
-app.MapFallbackToFile("index.html");
+app.MapFallback("/api/{**slug}", (HttpContext ctx) =>
+    Results.NotFound(new { code = "API_NOT_FOUND", message = $"Endpoint '{ctx.Request.Path}' not found." }));
+app.MapFallback("/health/{**slug}", () => Results.NotFound());
+app.MapFallback("/swagger/{**slug}", () => Results.NotFound());
+if (!app.Environment.IsDevelopment())
+{
+    app.MapFallbackToFile("index.html");
+}
 
 app.Run();
 
