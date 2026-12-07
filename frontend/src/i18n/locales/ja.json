@@ -170,7 +170,8 @@
     "WO_ALREADY_FULLY_ISSUED": "この製造指図の所要資材はすでに全量払出済みです。",
     "WO_OVER_COMPLETION": "入庫数量が未完了残数を超えています。",
     "INVALID_QTY": "数量は 0 より大きい値を指定してください。",
-    "INV_INSUFFICIENT_STOCK": "在庫不足のため資材を払出できません。",
+    "INV_INSUFFICIENT_STOCK": "在庫不足のため払出できません：",
+    "INV_INSUFFICIENT_STOCK_ITEM": "{{itemCode}}（不足 {{short}}、必要 {{required}}、在庫 {{onHand}}）",
     "INV_CONCURRENCY_CONFLICT": "他の処理によって在庫が更新されました。画面を再読み込みしてやり直してください。",
     "ADMIN_RBAC_REQUIRED": "ADMINロールからRBAC_ADMIN権限を削除することはできません。",
     "UNKNOWN": "予期しないエラーが発生しました。もう一度お試しください。"

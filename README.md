@@ -4,6 +4,15 @@
 
 A full-stack **Operations, Manufacturing (BOM/MRP), Financial Ledger, and RBAC Audit Platform** built with **.NET 8**, **Entity Framework Core**, **PostgreSQL / SQLite**, and **React + TypeScript + MUI**.
 
+## Live Demo
+
+- **Demo URL**: `TBD (Cloud Run / Render deployment URL)`
+- **Cold Start & Reset**: On serverless/free-tier hosting, the first request after idle may take a few seconds to wake up. Each container restart initializes a fresh SQLite demo database automatically via `DatabaseInitializer` + `DataSeeder`.
+- **Demo Accounts** (`Password: Demo@1234`): `demo.admin`, `demo.planner`, `demo.finance` (one-click buttons available on the login page).
+- **Single-Container Deployment (`Dockerfile`)**:
+  - Required env vars: `ASPNETCORE_ENVIRONMENT=Production`, `Jwt__Key` (at least 32 random characters).
+  - Optional env vars: `EnableSwagger=true` (exposes `/swagger` in Production when enabled).
+
 ![NexusFlow Live Walkthrough](docs/screenshots/demo.gif)
 
 > **Portfolio Highlight:** Designed for zero-friction evaluation — runs out-of-the-box with an automatic idempotent `DataSeeder` (realistic anonymized hardware manufacturing & financial dataset) and supports both **PostgreSQL (via Docker Compose)** and **zero-setup local SQLite**.

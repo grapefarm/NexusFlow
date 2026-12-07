@@ -155,9 +155,14 @@ public class BomService
         WorkOrderDto? WorkOrder,
         int StatusCode,
         string? ErrorCode = null,
-        string? ErrorMessage = null);
+        string? ErrorMessage = null,
+        List<StockShortageDetailDto>? Details = null);
 
-    private static WorkOrderDto ToWorkOrderDto(WorkOrder w, string itemCode, string itemName) => new(
+    private static WorkOrderDto ToWorkOrderDto(
+        WorkOrder w,
+        string itemCode,
+        string itemName,
+        bool isFullyIssued = false) => new(
         w.Id,
         w.OrderNo,
         w.BomItemId,
@@ -169,30 +174,62 @@ public class BomService
         w.PlannedDate,
         w.ReleasedAt,
         w.CompletedAt,
-        w.Notes
+        w.Notes,
+        isFullyIssued
     );
 
     public async Task<List<WorkOrderDto>> GetWorkOrdersAsync()
     {
-        return await _db.WorkOrders
+        var workOrders = await _db.WorkOrders
             .AsNoTracking()
             .Include(w => w.BomItem)
             .OrderByDescending(w => w.Id)
-            .Select(w => new WorkOrderDto(
-                w.Id,
-                w.OrderNo,
-                w.BomItemId,
-                w.BomItem.ItemCode,
-                w.BomItem.ItemName,
-                w.PlannedQty,
-                w.CompletedQty,
-                w.Status,
-                w.PlannedDate,
-                w.ReleasedAt,
-                w.CompletedAt,
-                w.Notes
-            ))
             .ToListAsync();
+
+        var inProgressIds = workOrders
+            .Where(w => w.Status == WorkOrderStatus.InProgress)
+            .Select(w => w.Id)
+            .ToList();
+
+        var issuedLookup = new Dictionary<(int WorkOrderId, int ItemId), decimal>();
+        if (inProgressIds.Count > 0)
+        {
+            var issueRows = await _db.InventoryTransactions
+                .AsNoTracking()
+                .Where(t => t.WorkOrderId != null && inProgressIds.Contains(t.WorkOrderId.Value) && t.TxnType == InventoryTxnType.Issue)
+                .Select(t => new { WorkOrderId = t.WorkOrderId!.Value, t.ItemId, t.Qty })
+                .ToListAsync();
+
+            foreach (var grp in issueRows.GroupBy(x => (x.WorkOrderId, x.ItemId)))
+            {
+                issuedLookup[grp.Key] = -grp.Sum(x => x.Qty);
+            }
+        }
+
+        var explosionCache = new Dictionary<(int BomItemId, decimal PlannedQty), List<BomTreeNodeDto>>();
+        var result = new List<WorkOrderDto>(workOrders.Count);
+
+        foreach (var w in workOrders)
+        {
+            var isFullyIssued = false;
+            if (w.Status == WorkOrderStatus.InProgress)
+            {
+                var cacheKey = (w.BomItemId, w.PlannedQty);
+                if (!explosionCache.TryGetValue(cacheKey, out var l1Children))
+                {
+                    var exp = await ExplodeBomAsync(w.BomItemId, w.PlannedQty);
+                    l1Children = exp?.Tree.Children ?? [];
+                    explosionCache[cacheKey] = l1Children;
+                }
+
+                isFullyIssued = l1Children.Count > 0 && l1Children.All(c =>
+                    issuedLookup.GetValueOrDefault((w.Id, c.ItemId), 0m) >= c.RequiredQty);
+            }
+
+            result.Add(ToWorkOrderDto(w, w.BomItem.ItemCode, w.BomItem.ItemName, isFullyIssued));
+        }
+
+        return result;
     }
 
     public async Task<WorkOrderDto> CreateWorkOrderAsync(CreateWorkOrderRequest req)
@@ -321,6 +358,7 @@ public class BomService
             .ToDictionaryAsync(b => b.ItemId, b => b.OnHandQty);
 
         var shortages = new List<string>();
+        var shortageDetails = new List<StockShortageDetailDto>();
         foreach (var req in pendingIssues)
         {
             var onHand = balances.GetValueOrDefault(req.ItemId, 0m);
@@ -328,6 +366,7 @@ public class BomService
             {
                 var shortQty = req.RemainingQty - onHand;
                 shortages.Add($"{req.ItemCode} (short {shortQty:0.####}, need {req.RemainingQty:0.####}, on hand {onHand:0.####})");
+                shortageDetails.Add(new StockShortageDetailDto(req.ItemCode, shortQty, req.RemainingQty, onHand));
             }
         }
 
@@ -337,7 +376,8 @@ public class BomService
                 null,
                 409,
                 "INV_INSUFFICIENT_STOCK",
-                $"Insufficient stock for: {string.Join("; ", shortages)}");
+                $"Insufficient stock for: {string.Join("; ", shortages)}",
+                shortageDetails);
         }
 
         var actor = AuditSaveChangesInterceptor.ResolveActor(_httpContextAccessor);
@@ -368,7 +408,7 @@ public class BomService
 
                 await tx.CommitAsync();
                 return new WorkOrderActionResult(
-                    ToWorkOrderDto(entity, entity.BomItem.ItemCode, entity.BomItem.ItemName),
+                    ToWorkOrderDto(entity, entity.BomItem.ItemCode, entity.BomItem.ItemName, isFullyIssued: true),
                     200);
             });
         }

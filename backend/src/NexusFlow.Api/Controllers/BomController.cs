@@ -73,7 +73,7 @@ public class BomController : ControllerBase
             200 => Ok(result.WorkOrder),
             400 => BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage }),
             404 => NotFound(),
-            409 => Conflict(new { code = result.ErrorCode, message = result.ErrorMessage }),
+            409 => Conflict(new { code = result.ErrorCode, message = result.ErrorMessage, details = result.Details }),
             _ => StatusCode(result.StatusCode, new { code = result.ErrorCode, message = result.ErrorMessage })
         };
     }

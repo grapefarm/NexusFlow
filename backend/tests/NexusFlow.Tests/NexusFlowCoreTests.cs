@@ -574,6 +574,11 @@ public class NexusFlowCoreTests
         issueRes.EnsureSuccessStatusCode();
         var issuedWo = await issueRes.Content.ReadFromJsonAsync<WorkOrderDto>();
         Assert.Equal("InProgress", issuedWo!.Status);
+        Assert.True(issuedWo.IsFullyIssued);
+
+        // Verify list endpoint also reports IsFullyIssued = true
+        var listAfterIssue = await client.GetFromJsonAsync<List<WorkOrderDto>>("/api/bom/work-orders");
+        Assert.True(listAfterIssue!.First(w => w.Id == demoWo.Id).IsFullyIssued);
 
         // Second issue when already fully issued -> 409 WO_ALREADY_FULLY_ISSUED
         var reIssueRes = await client.PostAsync($"/api/bom/work-orders/{demoWo.Id}/issue", null);
@@ -628,6 +633,8 @@ public class NexusFlowCoreTests
         var body = await res.Content.ReadAsStringAsync();
         Assert.Contains("INV_INSUFFICIENT_STOCK", body);
         Assert.Contains("NX-MOD-AMP", body);
+        Assert.Contains("details", body);
+        Assert.Contains("96.2", body);
 
         var afterBalances = await client.GetFromJsonAsync<List<InventoryBalanceDto>>("/api/inventory/balances");
         Assert.Equal(beforeBalances!.Select(b => (b.ItemCode, b.OnHandQty, b.Version)),

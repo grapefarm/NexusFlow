@@ -170,7 +170,8 @@
     "WO_ALREADY_FULLY_ISSUED": "此工單所需原料已全數發放完畢。",
     "WO_OVER_COMPLETION": "本次入庫數量超過剩餘未完工數量。",
     "INVALID_QTY": "輸入數量必須大於 0。",
-    "INV_INSUFFICIENT_STOCK": "庫存不足，無法執行發料。",
+    "INV_INSUFFICIENT_STOCK": "庫存不足，無法發料：",
+    "INV_INSUFFICIENT_STOCK_ITEM": "{{itemCode}}（缺 {{short}}，需 {{required}}，現有 {{onHand}}）",
     "INV_CONCURRENCY_CONFLICT": "庫存已被其他作業同時異動，請重新整理後再試。",
     "ADMIN_RBAC_REQUIRED": "ADMIN 角色必須保留 RBAC_ADMIN 權限。",
     "UNKNOWN": "發生未預期的錯誤，請稍後再試。"

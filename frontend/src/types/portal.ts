@@ -79,6 +79,14 @@ export interface WorkOrder {
   releasedAt?: string | null;
   completedAt?: string | null;
   notes: string;
+  isFullyIssued?: boolean;
+}
+
+export interface StockShortageDetail {
+  itemCode: string;
+  shortQty: number;
+  requiredQty: number;
+  onHandQty: number;
 }
 
 export interface InventoryBalanceItem {

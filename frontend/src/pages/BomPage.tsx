@@ -29,7 +29,7 @@ import AddTaskIcon from '@mui/icons-material/AddTask';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '../services/api';
-import type { BomExplosionResponse, BomItem, BomTreeNode, WorkOrder } from '../types/portal';
+import type { BomExplosionResponse, BomItem, BomTreeNode, StockShortageDetail, WorkOrder } from '../types/portal';
 import { BASE_CURRENCY, formatCurrency } from '../utils/formatters';
 import { getApiErrorMessage } from '../utils/errorHandling';
 
@@ -127,10 +127,21 @@ export const BomPage: React.FC = () => {
   };
 
   const formatWorkOrderError = (err: unknown): string => {
-    const data = (err as { response?: { data?: { code?: string; message?: string } } })?.response?.data;
+    const data = (err as { response?: { data?: { code?: string; message?: string; details?: StockShortageDetail[] } } })
+      ?.response?.data;
     const baseMsg = getApiErrorMessage(err, t);
-    if (data?.code === 'INV_INSUFFICIENT_STOCK' && data.message) {
-      return `${baseMsg} (${data.message})`;
+    if (data?.code === 'INV_INSUFFICIENT_STOCK' && Array.isArray(data.details) && data.details.length > 0) {
+      const detailText = data.details
+        .map((d) =>
+          t('errors.INV_INSUFFICIENT_STOCK_ITEM', {
+            itemCode: d.itemCode,
+            short: d.shortQty.toLocaleString(i18n.language),
+            required: d.requiredQty.toLocaleString(i18n.language),
+            onHand: d.onHandQty.toLocaleString(i18n.language),
+          })
+        )
+        .join('; ');
+      return `${baseMsg} ${detailText}`;
     }
     return baseMsg;
   };
@@ -414,14 +425,16 @@ export const BomPage: React.FC = () => {
                       )}
                       {wo.status === 'InProgress' && (
                         <>
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            onClick={() => handleIssueMaterials(wo.id)}
-                            sx={{ textTransform: 'none' }}
-                          >
-                            {t('bom.issue')}
-                          </Button>
+                          {!wo.isFullyIssued && (
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              onClick={() => handleIssueMaterials(wo.id)}
+                              sx={{ textTransform: 'none' }}
+                            >
+                              {t('bom.issue')}
+                            </Button>
+                          )}
                           <Button
                             size="small"
                             variant="contained"
@@ -444,7 +457,7 @@ export const BomPage: React.FC = () => {
                           {t('bom.close')}
                         </Button>
                       )}
-                      {wo.status === 'Cancelled' || wo.status === 'Closed' ? (
+                      {(wo.status === 'Cancelled' || wo.status === 'Closed') ? (
                         <Typography variant="caption" sx={{ color: '#94a3b8' }}>—</Typography>
                       ) : null}
                     </Stack>

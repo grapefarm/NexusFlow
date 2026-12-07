@@ -87,7 +87,15 @@ public record WorkOrderDto(
     DateTime PlannedDate,
     DateTime? ReleasedAt,
     DateTime? CompletedAt,
-    string Notes
+    string Notes,
+    bool IsFullyIssued = false
+);
+
+public record StockShortageDetailDto(
+    string ItemCode,
+    decimal ShortQty,
+    decimal RequiredQty,
+    decimal OnHandQty
 );
 
 public record InventoryBalanceDto(

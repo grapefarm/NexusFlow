@@ -170,7 +170,8 @@
     "WO_ALREADY_FULLY_ISSUED": "All required materials for this work order have already been issued.",
     "WO_OVER_COMPLETION": "Completion quantity exceeds the remaining planned quantity.",
     "INVALID_QTY": "Quantity must be greater than zero.",
-    "INV_INSUFFICIENT_STOCK": "Insufficient stock to issue materials.",
+    "INV_INSUFFICIENT_STOCK": "Insufficient stock to issue materials:",
+    "INV_INSUFFICIENT_STOCK_ITEM": "{{itemCode}} (short {{short}}, need {{required}}, on hand {{onHand}})",
     "INV_CONCURRENCY_CONFLICT": "Inventory was updated by another user. Please refresh and try again.",
     "ADMIN_RBAC_REQUIRED": "ADMIN role must retain RBAC_ADMIN permission.",
     "UNKNOWN": "An unexpected error occurred. Please try again."
