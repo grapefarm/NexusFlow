@@ -173,7 +173,27 @@
     "INV_INSUFFICIENT_STOCK": "庫存不足，無法發料：",
     "INV_INSUFFICIENT_STOCK_ITEM": "{{itemCode}}（缺 {{short}}，需 {{required}}，現有 {{onHand}}）",
     "INV_CONCURRENCY_CONFLICT": "庫存已被其他作業同時異動，請重新整理後再試。",
+    "MRP_INVALID_SELECTION": "請勾選 1 至 50 張進行中工單（已排程、已發放或生產中）。",
+    "BOM_CYCLE_DETECTED": "BOM 結構偵測到循環參照，無法執行 MRP 計算。",
     "ADMIN_RBAC_REQUIRED": "ADMIN 角色必須保留 RBAC_ADMIN 權限。",
     "UNKNOWN": "發生未預期的錯誤，請稍後再試。"
+  },
+  "mrp": {
+    "calculateBtn": "批次 MRP 缺料試算 ({{count}})",
+    "resultTitle": "批次 MRP 淨需求與缺料試算結果",
+    "calculatedAt": "試算時間：{{time}}",
+    "selectedCount": "勾選工單：{{count}} 張",
+    "shortageCount": "缺料品項：{{count}} 項",
+    "simulationNotice": "試算結果，不預留庫存。",
+    "colItem": "料號 / 品名",
+    "colType": "類型",
+    "colGross": "總需求量",
+    "colIssued": "已發料",
+    "colNet": "淨需求量",
+    "colOnHand": "現有庫存",
+    "colShortage": "缺料量",
+    "colSources": "需求來源",
+    "sourceWo": "工單 {{orderNo}}：{{qty}}",
+    "sourceParent": "來自半成品 {{parentCode}} 缺量：{{qty}}"
   }
 }

@@ -98,6 +98,47 @@ public record StockShortageDetailDto(
     decimal OnHandQty
 );
 
+public record MrpShortageRequest(List<int> WorkOrderIds);
+
+public record MrpSelectionErrorDetailDto(
+    int WorkOrderId,
+    string? OrderNo,
+    string? Status,
+    string Reason
+);
+
+public record MrpSourceDto(
+    string Type,
+    int? WorkOrderId = null,
+    string? OrderNo = null,
+    decimal? RequiredQty = null,
+    decimal? AlreadyIssuedQty = null,
+    decimal? NetToIssueQty = null,
+    string? ParentItemCode = null,
+    decimal? Qty = null
+);
+
+public record MrpRequirementLineDto(
+    int ItemId,
+    string ItemCode,
+    string Name,
+    string ItemType,
+    string Uom,
+    decimal GrossRequirement,
+    decimal AlreadyIssued,
+    decimal NetRequirement,
+    decimal OnHand,
+    decimal Shortage,
+    List<MrpSourceDto> Sources
+);
+
+public record MrpShortageResponse(
+    DateTime CalculatedAt,
+    int WorkOrderCount,
+    int ShortageItemCount,
+    List<MrpRequirementLineDto> Items
+);
+
 public record InventoryBalanceDto(
     int Id,
     int ItemId,

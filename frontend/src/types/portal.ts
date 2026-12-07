@@ -89,6 +89,38 @@ export interface StockShortageDetail {
   onHandQty: number;
 }
 
+export interface MrpSource {
+  type: 'WorkOrder' | 'ParentItem';
+  workOrderId?: number | null;
+  orderNo?: string | null;
+  requiredQty?: number | null;
+  alreadyIssuedQty?: number | null;
+  netToIssueQty?: number | null;
+  parentItemCode?: string | null;
+  qty?: number | null;
+}
+
+export interface MrpRequirementLine {
+  itemId: number;
+  itemCode: string;
+  name: string;
+  itemType: string;
+  uom: string;
+  grossRequirement: number;
+  alreadyIssued: number;
+  netRequirement: number;
+  onHand: number;
+  shortage: number;
+  sources: MrpSource[];
+}
+
+export interface MrpShortageResponse {
+  calculatedAt: string;
+  workOrderCount: number;
+  shortageItemCount: number;
+  items: MrpRequirementLine[];
+}
+
 export interface InventoryBalanceItem {
   id: number;
   itemId: number;

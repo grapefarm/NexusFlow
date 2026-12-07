@@ -173,7 +173,27 @@
     "INV_INSUFFICIENT_STOCK": "Insufficient stock to issue materials:",
     "INV_INSUFFICIENT_STOCK_ITEM": "{{itemCode}} (short {{short}}, need {{required}}, on hand {{onHand}})",
     "INV_CONCURRENCY_CONFLICT": "Inventory was updated by another user. Please refresh and try again.",
+    "MRP_INVALID_SELECTION": "Please select between 1 and 50 active work orders (Planned, Released, or In Progress).",
+    "BOM_CYCLE_DETECTED": "Cycle detected in BOM structure; MRP calculation aborted.",
     "ADMIN_RBAC_REQUIRED": "ADMIN role must retain RBAC_ADMIN permission.",
     "UNKNOWN": "An unexpected error occurred. Please try again."
+  },
+  "mrp": {
+    "calculateBtn": "Calculate MRP Shortage ({{count}})",
+    "resultTitle": "Batch MRP Net Requirement & Shortage Simulation",
+    "calculatedAt": "Calculated at: {{time}}",
+    "selectedCount": "Work Orders: {{count}}",
+    "shortageCount": "Shortage Items: {{count}}",
+    "simulationNotice": "Simulation only — stock is not reserved.",
+    "colItem": "Item",
+    "colType": "Type",
+    "colGross": "Gross Req",
+    "colIssued": "Issued",
+    "colNet": "Net Req",
+    "colOnHand": "On Hand",
+    "colShortage": "Shortage",
+    "colSources": "Demand Sources",
+    "sourceWo": "{{orderNo}}: {{qty}}",
+    "sourceParent": "via {{parentCode}}: {{qty}}"
   }
 }

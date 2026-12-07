@@ -75,11 +75,10 @@ public class BomService
                 : new List<BomComponent>();
 
             var childNodes = new List<BomTreeNodeDto>();
-            foreach (var link in childLinks)
+            var scale = current.StandardBatchSize <= 0 ? 1m : effectivePerBatch / current.StandardBatchSize;
+            foreach (var link in ExplodeSingleLevel(current, childLinks, items, current.StandardBatchSize <= 0 ? 1m : current.StandardBatchSize))
             {
-                if (!items.TryGetValue(link.ChildItemId, out var childItem)) continue;
-                var childBatchScale = current.StandardBatchSize <= 0 ? 1m : effectivePerBatch / current.StandardBatchSize;
-                childNodes.Add(BuildNode(childItem, link.QuantityPerBatch * childBatchScale, link.ScrapRatePercent, factor, level + 1));
+                childNodes.Add(BuildNode(link.Child, link.Link.QuantityPerBatch * scale, link.Link.ScrapRatePercent, factor, level + 1));
             }
             visited.Remove(current.Id);
 
@@ -139,6 +138,252 @@ public class BomService
             flattened,
             Math.Round(flattened.Sum(m => m.TotalCost), 2)
         );
+    }
+
+    private static List<(BomComponent Link, BomItem Child, decimal RequiredQty)> ExplodeSingleLevel(
+        BomItem parent,
+        IReadOnlyList<BomComponent> childLinks,
+        IReadOnlyDictionary<int, BomItem> items,
+        decimal parentQty)
+    {
+        var stdBatch = parent.StandardBatchSize <= 0 ? 1m : parent.StandardBatchSize;
+        var factor = parentQty / stdBatch;
+        var results = new List<(BomComponent, BomItem, decimal)>(childLinks.Count);
+
+        foreach (var link in childLinks)
+        {
+            if (!items.TryGetValue(link.ChildItemId, out var child)) continue;
+            var effectivePerBatch = link.QuantityPerBatch * (1m + link.ScrapRatePercent / 100m);
+            var reqQty = Math.Round(effectivePerBatch * factor, 4);
+            results.Add((link, child, reqQty));
+        }
+
+        return results;
+    }
+
+    public sealed record MrpCalculationResult(
+        MrpShortageResponse? Response,
+        int StatusCode,
+        string? ErrorCode = null,
+        string? ErrorMessage = null,
+        object? Details = null);
+
+    private sealed class ItemDemandAccumulator
+    {
+        public decimal GrossRequirement { get; set; }
+        public decimal AlreadyIssued { get; set; }
+        public decimal NetRequirement { get; set; }
+        public List<MrpSourceDto> Sources { get; } = [];
+    }
+
+    public async Task<MrpCalculationResult> CalculateMrpShortageAsync(List<int>? workOrderIds)
+    {
+        var distinctIds = (workOrderIds ?? [])
+            .Where(id => id > 0)
+            .Distinct()
+            .ToList();
+
+        if (distinctIds.Count == 0)
+        {
+            return new MrpCalculationResult(
+                null,
+                400,
+                "MRP_INVALID_SELECTION",
+                "At least one work order must be selected.",
+                Array.Empty<MrpSelectionErrorDetailDto>());
+        }
+
+        if (distinctIds.Count > 50)
+        {
+            return new MrpCalculationResult(
+                null,
+                400,
+                "MRP_INVALID_SELECTION",
+                "Cannot calculate MRP for more than 50 work orders at once.",
+                Array.Empty<MrpSelectionErrorDetailDto>());
+        }
+
+        var workOrders = await _db.WorkOrders
+            .AsNoTracking()
+            .Where(w => distinctIds.Contains(w.Id))
+            .ToListAsync();
+
+        var woById = workOrders.ToDictionary(w => w.Id);
+        var invalidDetails = new List<MrpSelectionErrorDetailDto>();
+
+        foreach (var id in distinctIds)
+        {
+            if (!woById.TryGetValue(id, out var wo))
+            {
+                invalidDetails.Add(new MrpSelectionErrorDetailDto(id, null, null, "NOT_FOUND"));
+            }
+            else if (!WorkOrderStatus.Active.Contains(wo.Status))
+            {
+                invalidDetails.Add(new MrpSelectionErrorDetailDto(wo.Id, wo.OrderNo, wo.Status, "INVALID_STATUS"));
+            }
+        }
+
+        if (invalidDetails.Count > 0)
+        {
+            return new MrpCalculationResult(
+                null,
+                400,
+                "MRP_INVALID_SELECTION",
+                "One or more selected work orders are missing or not in an active status.",
+                invalidDetails);
+        }
+
+        var items = await _db.BomItems.AsNoTracking().ToDictionaryAsync(i => i.Id);
+        var components = await _db.BomComponents.AsNoTracking().OrderBy(c => c.Sequence).ToListAsync();
+        var childrenMap = components.GroupBy(c => c.ParentItemId).ToDictionary(g => g.Key, g => g.ToList());
+
+        // Compute Low-Level Code (LLC) via Kahn's topological sort with cycle detection.
+        var inDegree = items.Keys.ToDictionary(id => id, _ => 0);
+        foreach (var c in components)
+        {
+            if (inDegree.ContainsKey(c.ChildItemId))
+                inDegree[c.ChildItemId]++;
+        }
+
+        var llc = items.Keys.ToDictionary(id => id, _ => 0);
+        var queue = new Queue<int>(inDegree.Where(kv => kv.Value == 0).Select(kv => kv.Key));
+        var processed = 0;
+
+        while (queue.Count > 0)
+        {
+            var parentId = queue.Dequeue();
+            processed++;
+            if (!childrenMap.TryGetValue(parentId, out var childLinks)) continue;
+
+            foreach (var link in childLinks)
+            {
+                if (!llc.ContainsKey(link.ChildItemId)) continue;
+                llc[link.ChildItemId] = Math.Max(llc[link.ChildItemId], llc[parentId] + 1);
+                inDegree[link.ChildItemId]--;
+                if (inDegree[link.ChildItemId] == 0)
+                {
+                    queue.Enqueue(link.ChildItemId);
+                }
+            }
+        }
+
+        if (processed < items.Count)
+        {
+            return new MrpCalculationResult(
+                null,
+                409,
+                "BOM_CYCLE_DETECTED",
+                "Cycle detected in BOM structure; MRP calculation aborted.");
+        }
+
+        // Load L1 Issue transactions for selected work orders into memory (SQLite decimal Sum workaround).
+        var issueRows = await _db.InventoryTransactions
+            .AsNoTracking()
+            .Where(t => t.WorkOrderId != null && distinctIds.Contains(t.WorkOrderId.Value) && t.TxnType == InventoryTxnType.Issue)
+            .Select(t => new { WorkOrderId = t.WorkOrderId!.Value, t.ItemId, t.Qty })
+            .ToListAsync();
+
+        var issuedLookup = issueRows
+            .GroupBy(t => (t.WorkOrderId, t.ItemId))
+            .ToDictionary(g => g.Key, g => -g.Sum(x => x.Qty));
+
+        var onHandLookup = await _db.InventoryBalances
+            .AsNoTracking()
+            .ToDictionaryAsync(b => b.ItemId, b => b.OnHandQty);
+
+        var demandBuckets = new Dictionary<int, ItemDemandAccumulator>();
+        ItemDemandAccumulator GetBucket(int itemId)
+        {
+            if (!demandBuckets.TryGetValue(itemId, out var acc))
+            {
+                acc = new ItemDemandAccumulator();
+                demandBuckets[itemId] = acc;
+            }
+            return acc;
+        }
+
+        // Seed Level-1 direct requirements per work order, clamping max(0, required - issued) per WO.
+        foreach (var wo in workOrders)
+        {
+            if (!items.TryGetValue(wo.BomItemId, out var rootItem)) continue;
+            var l1Links = childrenMap.GetValueOrDefault(wo.BomItemId) ?? [];
+            foreach (var (_, child, reqQty) in ExplodeSingleLevel(rootItem, l1Links, items, wo.PlannedQty))
+            {
+                var issued = issuedLookup.GetValueOrDefault((wo.Id, child.Id), 0m);
+                var netToIssue = Math.Max(0m, reqQty - issued);
+
+                var bucket = GetBucket(child.Id);
+                bucket.GrossRequirement += reqQty;
+                bucket.AlreadyIssued += issued;
+                bucket.NetRequirement += netToIssue;
+                bucket.Sources.Add(new MrpSourceDto(
+                    "WorkOrder",
+                    WorkOrderId: wo.Id,
+                    OrderNo: wo.OrderNo,
+                    RequiredQty: reqQty,
+                    AlreadyIssuedQty: issued,
+                    NetToIssueQty: netToIssue));
+            }
+        }
+
+        var maxLlc = llc.Values.DefaultIfEmpty(0).Max();
+        var outputLines = new List<MrpRequirementLineDto>();
+
+        // Process items strictly by their own Low-Level Code so shared items across depths are netted once.
+        for (var level = 0; level <= maxLlc; level++)
+        {
+            var levelItemIds = demandBuckets.Keys
+                .Where(id => llc.GetValueOrDefault(id, 0) == level)
+                .ToList();
+
+            foreach (var itemId in levelItemIds)
+            {
+                var item = items[itemId];
+                var acc = demandBuckets[itemId];
+                var onHand = onHandLookup.GetValueOrDefault(itemId, 0m);
+                var shortage = Math.Max(0m, acc.NetRequirement - onHand);
+
+                outputLines.Add(new MrpRequirementLineDto(
+                    item.Id,
+                    item.ItemCode,
+                    item.ItemName,
+                    item.ItemType,
+                    item.Unit,
+                    Math.Round(acc.GrossRequirement, 4),
+                    Math.Round(acc.AlreadyIssued, 4),
+                    Math.Round(acc.NetRequirement, 4),
+                    onHand,
+                    Math.Round(shortage, 4),
+                    acc.Sources));
+
+                if (shortage > 0m && childrenMap.TryGetValue(itemId, out var subLinks) && subLinks.Count > 0)
+                {
+                    foreach (var (_, child, childQty) in ExplodeSingleLevel(item, subLinks, items, shortage))
+                    {
+                        var childBucket = GetBucket(child.Id);
+                        childBucket.GrossRequirement += childQty;
+                        childBucket.NetRequirement += childQty;
+                        childBucket.Sources.Add(new MrpSourceDto(
+                            "ParentItem",
+                            ParentItemCode: item.ItemCode,
+                            Qty: childQty));
+                    }
+                }
+            }
+        }
+
+        var sorted = outputLines
+            .OrderByDescending(i => i.Shortage)
+            .ThenBy(i => i.ItemCode, StringComparer.Ordinal)
+            .ToList();
+
+        return new MrpCalculationResult(
+            new MrpShortageResponse(
+                DateTime.UtcNow,
+                distinctIds.Count,
+                sorted.Count(i => i.Shortage > 0m),
+                sorted),
+            200);
     }
 
     private static readonly Dictionary<string, HashSet<string>> AllowedTransitions = new(StringComparer.Ordinal)

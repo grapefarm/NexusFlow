@@ -792,4 +792,214 @@ public class NexusFlowCoreTests
             }
         }
     }
+
+    private static async Task<(NexusFlowDbContext Db, SqliteConnection Conn)> CreateEmptySqliteDbAsync()
+    {
+        var conn = new SqliteConnection("DataSource=:memory:");
+        await conn.OpenAsync();
+        var options = new DbContextOptionsBuilder<NexusFlowDbContext>()
+            .UseSqlite(conn)
+            .AddInterceptors(new AuditSaveChangesInterceptor(new HttpContextAccessor()))
+            .Options;
+        var db = new NexusFlowDbContext(options);
+        await DatabaseInitializer.EnsureSchemaAsync(db);
+        return (db, conn);
+    }
+
+    [Fact]
+    public async Task MrpShortage_MultiLevelSubAssemblyNetting_DeductsSubStockBeforeExplodingChildren()
+    {
+        var (db, conn) = await CreateEmptySqliteDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var fg = new BomItem { ItemCode = "FIX-FG", ItemName = "Fixture FG", ItemType = "Finished", Unit = "PCS", StandardBatchSize = 10m };
+        var sa = new BomItem { ItemCode = "FIX-SA", ItemName = "Fixture Sub", ItemType = "SubAssembly", Unit = "PCS", StandardBatchSize = 10m };
+        var rm = new BomItem { ItemCode = "FIX-RM", ItemName = "Fixture Raw", ItemType = "RawMaterial", Unit = "PCS", StandardBatchSize = 10m };
+        db.BomItems.AddRange(fg, sa, rm);
+        await db.SaveChangesAsync();
+
+        db.BomComponents.AddRange(
+            new BomComponent { ParentItemId = fg.Id, ChildItemId = sa.Id, QuantityPerBatch = 10m, ScrapRatePercent = 0m, Sequence = 10 },
+            new BomComponent { ParentItemId = sa.Id, ChildItemId = rm.Id, QuantityPerBatch = 20m, ScrapRatePercent = 0m, Sequence = 10 }
+        );
+        db.InventoryBalances.AddRange(
+            new InventoryBalance { ItemId = sa.Id, OnHandQty = 4m, Version = 1 },
+            new InventoryBalance { ItemId = rm.Id, OnHandQty = 5m, Version = 1 }
+        );
+        var wo = new WorkOrder { OrderNo = "WO-FIX-01", BomItemId = fg.Id, PlannedQty = 10m, Status = WorkOrderStatus.Planned, PlannedDate = DateTime.UtcNow.Date };
+        db.WorkOrders.Add(wo);
+        await db.SaveChangesAsync();
+
+        var svc = new BomService(db);
+        var res = await svc.CalculateMrpShortageAsync([wo.Id]);
+        Assert.Equal(200, res.StatusCode);
+
+        var saLine = res.Response!.Items.Single(i => i.ItemCode == "FIX-SA");
+        Assert.Equal(10m, saLine.GrossRequirement);
+        Assert.Equal(4m, saLine.OnHand);
+        Assert.Equal(6m, saLine.Shortage);
+        Assert.Single(saLine.Sources);
+        Assert.Equal("WorkOrder", saLine.Sources[0].Type);
+
+        // Only the net 6 shortage of FIX-SA explodes to FIX-RM (6 * 2 = 12, minus 5 on hand = 7)
+        var rmLine = res.Response.Items.Single(i => i.ItemCode == "FIX-RM");
+        Assert.Equal(12m, rmLine.GrossRequirement);
+        Assert.Equal(5m, rmLine.OnHand);
+        Assert.Equal(7m, rmLine.Shortage);
+        Assert.Single(rmLine.Sources);
+        Assert.Equal("ParentItem", rmLine.Sources[0].Type);
+        Assert.Equal("FIX-SA", rmLine.Sources[0].ParentItemCode);
+        Assert.Equal(12m, rmLine.Sources[0].Qty);
+    }
+
+    [Fact]
+    public async Task MrpShortage_SharedItemAcrossDifferentLlcDepths_MergesOnce_AndClampsOverIssuedPerWo()
+    {
+        var (db, conn) = await CreateEmptySqliteDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var fg1 = new BomItem { ItemCode = "FG-1", ItemName = "FG 1", ItemType = "Finished", Unit = "PCS", StandardBatchSize = 10m };
+        var fg2 = new BomItem { ItemCode = "FG-2", ItemName = "FG 2", ItemType = "Finished", Unit = "PCS", StandardBatchSize = 10m };
+        var sa1 = new BomItem { ItemCode = "SA-1", ItemName = "Sub 1", ItemType = "SubAssembly", Unit = "PCS", StandardBatchSize = 10m };
+        var rmShared = new BomItem { ItemCode = "RM-SH", ItemName = "Shared RM", ItemType = "RawMaterial", Unit = "PCS", StandardBatchSize = 10m };
+        db.BomItems.AddRange(fg1, fg2, sa1, rmShared);
+        await db.SaveChangesAsync();
+
+        // RM-SH is L2 under FG-1 (via SA-1) and L1 under FG-2 -> LLC(RM-SH) = 2
+        db.BomComponents.AddRange(
+            new BomComponent { ParentItemId = fg1.Id, ChildItemId = sa1.Id, QuantityPerBatch = 10m, ScrapRatePercent = 0m, Sequence = 10 },
+            new BomComponent { ParentItemId = sa1.Id, ChildItemId = rmShared.Id, QuantityPerBatch = 20m, ScrapRatePercent = 0m, Sequence = 10 },
+            new BomComponent { ParentItemId = fg2.Id, ChildItemId = rmShared.Id, QuantityPerBatch = 30m, ScrapRatePercent = 0m, Sequence = 10 }
+        );
+        db.InventoryBalances.AddRange(
+            new InventoryBalance { ItemId = sa1.Id, OnHandQty = 0m, Version = 1 },
+            new InventoryBalance { ItemId = rmShared.Id, OnHandQty = 25m, Version = 1 }
+        );
+
+        var wo1 = new WorkOrder { OrderNo = "WO-SH-1", BomItemId = fg1.Id, PlannedQty = 10m, Status = WorkOrderStatus.Released, PlannedDate = DateTime.UtcNow.Date };
+        var wo2OverIssued = new WorkOrder { OrderNo = "WO-SH-2", BomItemId = fg2.Id, PlannedQty = 10m, Status = WorkOrderStatus.InProgress, PlannedDate = DateTime.UtcNow.Date };
+        var wo3 = new WorkOrder { OrderNo = "WO-SH-3", BomItemId = fg2.Id, PlannedQty = 10m, Status = WorkOrderStatus.Planned, PlannedDate = DateTime.UtcNow.Date };
+        db.WorkOrders.AddRange(wo1, wo2OverIssued, wo3);
+        await db.SaveChangesAsync();
+
+        // WO-SH-2 over-issued 40 RM-SH (required 30): must clamp to 0 and NOT offset WO-SH-3 or WO-SH-1
+        db.InventoryTransactions.Add(new InventoryTransaction
+        {
+            ItemId = rmShared.Id,
+            TxnType = InventoryTxnType.Issue,
+            Qty = -40m,
+            BalanceAfter = 25m,
+            WorkOrderId = wo2OverIssued.Id,
+            RefNo = wo2OverIssued.OrderNo,
+            TxnDate = DateTime.UtcNow,
+            CreatedBy = "test"
+        });
+        await db.SaveChangesAsync();
+
+        var svc = new BomService(db);
+        var res = await svc.CalculateMrpShortageAsync([wo1.Id, wo2OverIssued.Id, wo3.Id]);
+        Assert.Equal(200, res.StatusCode);
+
+        var sharedLine = res.Response!.Items.Single(i => i.ItemCode == "RM-SH");
+        // Gross = 30 (wo2) + 30 (wo3) + 20 (via SA-1) = 80; Net = 0 (wo2 clamped) + 30 (wo3) + 20 (SA-1) = 50; OnHand = 25 -> Shortage = 25
+        Assert.Equal(80m, sharedLine.GrossRequirement);
+        Assert.Equal(50m, sharedLine.NetRequirement);
+        Assert.Equal(25m, sharedLine.OnHand);
+        Assert.Equal(25m, sharedLine.Shortage);
+        Assert.Equal(3, sharedLine.Sources.Count);
+    }
+
+    [Fact]
+    public async Task MrpShortage_DetectsBomCycle_Returns409BomCycleDetected()
+    {
+        var (db, conn) = await CreateEmptySqliteDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var a = new BomItem { ItemCode = "CYC-A", ItemName = "Cycle A", ItemType = "SubAssembly", Unit = "PCS", StandardBatchSize = 10m };
+        var b = new BomItem { ItemCode = "CYC-B", ItemName = "Cycle B", ItemType = "SubAssembly", Unit = "PCS", StandardBatchSize = 10m };
+        db.BomItems.AddRange(a, b);
+        await db.SaveChangesAsync();
+
+        db.BomComponents.AddRange(
+            new BomComponent { ParentItemId = a.Id, ChildItemId = b.Id, QuantityPerBatch = 10m, ScrapRatePercent = 0m, Sequence = 10 },
+            new BomComponent { ParentItemId = b.Id, ChildItemId = a.Id, QuantityPerBatch = 10m, ScrapRatePercent = 0m, Sequence = 10 }
+        );
+        var wo = new WorkOrder { OrderNo = "WO-CYC-1", BomItemId = a.Id, PlannedQty = 10m, Status = WorkOrderStatus.Planned, PlannedDate = DateTime.UtcNow.Date };
+        db.WorkOrders.Add(wo);
+        await db.SaveChangesAsync();
+
+        var svc = new BomService(db);
+        var res = await svc.CalculateMrpShortageAsync([wo.Id]);
+        Assert.Equal(409, res.StatusCode);
+        Assert.Equal("BOM_CYCLE_DETECTED", res.ErrorCode);
+    }
+
+    [Fact]
+    public async Task MrpShortage_RejectsEmptyTooManyAndInvalidStatusSelections_With400()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var svc = new BomService(db);
+
+        var emptyRes = await svc.CalculateMrpShortageAsync([]);
+        Assert.Equal(400, emptyRes.StatusCode);
+        Assert.Equal("MRP_INVALID_SELECTION", emptyRes.ErrorCode);
+
+        var tooManyRes = await svc.CalculateMrpShortageAsync(Enumerable.Range(1, 51).ToList());
+        Assert.Equal(400, tooManyRes.StatusCode);
+        Assert.Equal("MRP_INVALID_SELECTION", tooManyRes.ErrorCode);
+
+        var completedWo = await db.WorkOrders.FirstAsync(w => w.Status == WorkOrderStatus.Completed);
+        var invalidStatusRes = await svc.CalculateMrpShortageAsync([completedWo.Id, 999999]);
+        Assert.Equal(400, invalidStatusRes.StatusCode);
+        Assert.Equal("MRP_INVALID_SELECTION", invalidStatusRes.ErrorCode);
+    }
+
+    [Fact]
+    public async Task MrpShortage_SeedSmokeTest_Wo2026110001_ShowsModAmpShortage96Point2()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var wo1 = await db.WorkOrders.FirstAsync(w => w.OrderNo == "WO-202611-0001");
+        var svc = new BomService(db);
+        var res = await svc.CalculateMrpShortageAsync([wo1.Id]);
+
+        Assert.Equal(200, res.StatusCode);
+        var amp = res.Response!.Items.Single(i => i.ItemCode == "NX-MOD-AMP");
+        Assert.Equal(96.2m, amp.Shortage);
+    }
+
+    [SkippableFact]
+    public async Task MrpShortage_PostgreSql_Optional_MultiLevelAndSharedComponent()
+    {
+        var pgConn = Environment.GetEnvironmentVariable("NEXUSFLOW_PG_TEST_CONNECTION");
+        Skip.If(string.IsNullOrWhiteSpace(pgConn), "NEXUSFLOW_PG_TEST_CONNECTION is not set.");
+
+        var options = new DbContextOptionsBuilder<NexusFlowDbContext>()
+            .UseNpgsql(pgConn)
+            .AddInterceptors(new AuditSaveChangesInterceptor(new HttpContextAccessor()))
+            .Options;
+
+        await using var db = new NexusFlowDbContext(options);
+        await DatabaseInitializer.EnsureSchemaAsync(db);
+        await DataSeeder.SeedAsync(db);
+
+        var wo1 = await db.WorkOrders.FirstAsync(w => w.OrderNo == "WO-202611-0001");
+        var wo2 = await db.WorkOrders.FirstAsync(w => w.OrderNo == "WO-202611-0002");
+
+        var svc = new BomService(db);
+        var res = await svc.CalculateMrpShortageAsync([wo1.Id, wo2.Id]);
+
+        Assert.Equal(200, res.StatusCode);
+        var amp = res.Response!.Items.Single(i => i.ItemCode == "NX-MOD-AMP");
+        Assert.Equal(96.2m, amp.Shortage);
+        Assert.Single(res.Response.Items, i => i.ItemCode == "CAP-470UF");
+    }
 }

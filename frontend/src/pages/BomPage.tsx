@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
   Chip,
   Dialog,
   DialogActions,
@@ -26,11 +27,19 @@ import {
 } from '@mui/material';
 import CalculateIcon from '@mui/icons-material/Calculate';
 import AddTaskIcon from '@mui/icons-material/AddTask';
+import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '../services/api';
-import type { BomExplosionResponse, BomItem, BomTreeNode, StockShortageDetail, WorkOrder } from '../types/portal';
-import { BASE_CURRENCY, formatCurrency } from '../utils/formatters';
+import type {
+  BomExplosionResponse,
+  BomItem,
+  BomTreeNode,
+  MrpShortageResponse,
+  StockShortageDetail,
+  WorkOrder,
+} from '../types/portal';
+import { BASE_CURRENCY, formatCurrency, formatDateTime } from '../utils/formatters';
 import { getApiErrorMessage } from '../utils/errorHandling';
 
 const renderTree = (node: BomTreeNode, t: TFunction, locale: string) => (
@@ -92,6 +101,8 @@ export const BomPage: React.FC = () => {
   const [error, setError] = useState('');
   const [completeTarget, setCompleteTarget] = useState<WorkOrder | null>(null);
   const [completeQty, setCompleteQty] = useState<number>(0);
+  const [selectedWoIds, setSelectedWoIds] = useState<number[]>([]);
+  const [mrpResult, setMrpResult] = useState<MrpShortageResponse | null>(null);
 
   const loadExplosion = useCallback(async (itemId: number, qty: number) => {
     if (!itemId) return;
@@ -181,6 +192,34 @@ export const BomPage: React.FC = () => {
       await loadWorkOrders();
     } catch (err: unknown) {
       setCompleteTarget(null);
+      setError(formatWorkOrderError(err));
+    }
+  };
+
+  const activeWorkOrders = workOrders.filter(
+    (w) => w.status === 'Planned' || w.status === 'Released' || w.status === 'InProgress'
+  );
+
+  const toggleSelectWo = (id: number) => {
+    setSelectedWoIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectAllActive = () => {
+    if (selectedWoIds.length === activeWorkOrders.length) {
+      setSelectedWoIds([]);
+    } else {
+      setSelectedWoIds(activeWorkOrders.map((w) => w.id));
+    }
+  };
+
+  const handleCalculateMrp = async () => {
+    setError('');
+    try {
+      const { data } = await api.post<MrpShortageResponse>('/mrp/shortage', {
+        workOrderIds: selectedWoIds,
+      });
+      setMrpResult(data);
+    } catch (err: unknown) {
       setError(formatWorkOrderError(err));
     }
   };
@@ -351,12 +390,34 @@ export const BomPage: React.FC = () => {
 
       <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
         <CardContent>
-          <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 1.5 }}>
-            {t('bom.workOrdersTitle')}
-          </Typography>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5} sx={{ mb: 1.5 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+              {t('bom.workOrdersTitle')}
+            </Typography>
+            <Button
+              size="small"
+              variant="contained"
+              color="secondary"
+              startIcon={<PlaylistAddCheckIcon />}
+              disabled={selectedWoIds.length === 0}
+              onClick={handleCalculateMrp}
+              sx={{ textTransform: 'none', fontWeight: 700 }}
+            >
+              {t('mrp.calculateBtn', { count: selectedWoIds.length })}
+            </Button>
+          </Stack>
           <Table size="small">
             <TableHead>
               <TableRow sx={{ backgroundColor: '#f8fafc' }}>
+                <TableCell padding="checkbox">
+                  <Checkbox
+                    size="small"
+                    disabled={activeWorkOrders.length === 0}
+                    checked={activeWorkOrders.length > 0 && selectedWoIds.length === activeWorkOrders.length}
+                    indeterminate={selectedWoIds.length > 0 && selectedWoIds.length < activeWorkOrders.length}
+                    onChange={toggleSelectAllActive}
+                  />
+                </TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t('bom.orderNo')}</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t('bom.sku')}</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.progressCol')}</TableCell>
@@ -366,8 +427,18 @@ export const BomPage: React.FC = () => {
               </TableRow>
             </TableHead>
             <TableBody>
-              {workOrders.map((wo) => (
+              {workOrders.map((wo) => {
+                const isActiveWo = wo.status === 'Planned' || wo.status === 'Released' || wo.status === 'InProgress';
+                return (
                 <TableRow key={wo.id}>
+                  <TableCell padding="checkbox">
+                    <Checkbox
+                      size="small"
+                      disabled={!isActiveWo}
+                      checked={selectedWoIds.includes(wo.id)}
+                      onChange={() => toggleSelectWo(wo.id)}
+                    />
+                  </TableCell>
                   <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{wo.orderNo}</TableCell>
                   <TableCell>{wo.itemCode} — {wo.itemName}</TableCell>
                   <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
@@ -463,11 +534,128 @@ export const BomPage: React.FC = () => {
                     </Stack>
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+
+      {mrpResult && (
+        <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <CardContent>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5} sx={{ mb: 1.5 }}>
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                  {t('mrp.resultTitle')}
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#64748b' }}>
+                  {t('mrp.calculatedAt', { time: formatDateTime(mrpResult.calculatedAt, i18n.language) })}
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1}>
+                <Chip size="small" label={t('mrp.selectedCount', { count: mrpResult.workOrderCount })} variant="outlined" />
+                <Chip
+                  size="small"
+                  color={mrpResult.shortageItemCount > 0 ? 'error' : 'success'}
+                  label={t('mrp.shortageCount', { count: mrpResult.shortageItemCount })}
+                />
+              </Stack>
+            </Stack>
+
+            <Alert severity="info" sx={{ mb: 2 }}>
+              {t('mrp.simulationNotice')}
+            </Alert>
+
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ backgroundColor: '#f8fafc' }}>
+                  <TableCell sx={{ fontWeight: 700 }}>{t('mrp.colItem')}</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>{t('mrp.colType')}</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>{t('mrp.colGross')}</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>{t('mrp.colIssued')}</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>{t('mrp.colNet')}</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>{t('mrp.colOnHand')}</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>{t('mrp.colShortage')}</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>{t('mrp.colSources')}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {mrpResult.items.map((item) => {
+                  const hasShortage = item.shortage > 0;
+                  return (
+                    <TableRow key={item.itemId} sx={{ backgroundColor: hasShortage ? '#fef2f2' : 'inherit' }}>
+                      <TableCell>
+                        <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>
+                          {item.itemCode}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: '#64748b' }}>
+                          {item.name} ({item.uom})
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          label={t(`inventory.types.${item.itemType}`, { defaultValue: item.itemType })}
+                        />
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
+                        {item.grossRequirement.toLocaleString(i18n.language)}
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontFamily: 'monospace', color: '#64748b' }}>
+                        {item.alreadyIssued.toLocaleString(i18n.language)}
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 600 }}>
+                        {item.netRequirement.toLocaleString(i18n.language)}
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontFamily: 'monospace', color: '#047857' }}>
+                        {item.onHand.toLocaleString(i18n.language)}
+                      </TableCell>
+                      <TableCell align="right">
+                        {hasShortage ? (
+                          <Chip
+                            size="small"
+                            color="error"
+                            label={item.shortage.toLocaleString(i18n.language)}
+                            sx={{ fontFamily: 'monospace', fontWeight: 800 }}
+                          />
+                        ) : (
+                          <Typography variant="body2" sx={{ fontFamily: 'monospace', color: '#047857', fontWeight: 600 }}>
+                            0
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Stack direction="row" flexWrap="wrap" gap={0.5}>
+                          {item.sources.map((src, idx) => (
+                            <Chip
+                              key={idx}
+                              size="small"
+                              variant="outlined"
+                              label={
+                                src.type === 'WorkOrder'
+                                  ? t('mrp.sourceWo', {
+                                      orderNo: src.orderNo,
+                                      qty: (src.netToIssueQty ?? 0).toLocaleString(i18n.language),
+                                    })
+                                  : t('mrp.sourceParent', {
+                                      parentCode: src.parentItemCode,
+                                      qty: (src.qty ?? 0).toLocaleString(i18n.language),
+                                    })
+                              }
+                            />
+                          ))}
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
 
       <Dialog open={Boolean(completeTarget)} onClose={() => setCompleteTarget(null)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 800 }}>

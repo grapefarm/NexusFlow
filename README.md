@@ -127,6 +127,7 @@ Web UI: `http://localhost:8080` · API: `http://localhost:5088`
 ## Known Limitations / Roadmap
 
 - **BOM Snapshot on Work Order Release**: Material issue calculates L1 requirements from the current BOM definition at issue time rather than snapshotting BOM lines on work-order release (a production ERP should persist work-order-specific BOM snapshots).
+- **MRP Simulation Scope**: Batch MRP shortage calculation (`POST /api/mrp/shortage`) nets against current on-hand inventory only — it does not include open Purchase Orders / in-transit stock, lead-time offsetting, or safety stock thresholds.
 - **Document Numbering Sequence Table (`DocumentSequences`)**: Work order creation currently uses a DB identity two-step assignment (`WO-{yyyyMM}-{Id:D4}`) inside a transaction with `SuspendAudit()` for SQLite/PostgreSQL compatibility; a production ERP deployment should migrate to a dedicated `DocumentSequences` table (e.g., PostgreSQL `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`) for monthly sequence resets without two-step writes.
 - **Dynamic Nested Menu Tree**: Current navigation renders a flat role-filtered menu list (`MenuItem` items); hierarchical parent/child menu nesting is planned.
 - **Draggable Dashboard Widgets**: Quick-launch shortcuts can be added/removed per user, while drag-and-drop card reordering on the Dashboard is not yet implemented.
