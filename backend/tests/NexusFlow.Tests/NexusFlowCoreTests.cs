@@ -938,7 +938,7 @@ public class NexusFlowCoreTests
     }
 
     [Fact]
-    public async Task MrpShortage_RejectsEmptyTooManyAndInvalidStatusSelections_With400()
+    public async Task MrpShortage_RejectsEmptyTooManyAndZeroOrNegativeIds_With400Details()
     {
         var (db, conn) = await CreateSeededDbAsync();
         await using var _ = conn;
@@ -954,27 +954,110 @@ public class NexusFlowCoreTests
         Assert.Equal(400, tooManyRes.StatusCode);
         Assert.Equal("MRP_INVALID_SELECTION", tooManyRes.ErrorCode);
 
-        var completedWo = await db.WorkOrders.FirstAsync(w => w.Status == WorkOrderStatus.Completed);
-        var invalidStatusRes = await svc.CalculateMrpShortageAsync([completedWo.Id, 999999]);
-        Assert.Equal(400, invalidStatusRes.StatusCode);
-        Assert.Equal("MRP_INVALID_SELECTION", invalidStatusRes.ErrorCode);
+        var wo1 = await db.WorkOrders.FirstAsync(w => w.OrderNo == "WO-202611-0001");
+        var zeroIdRes = await svc.CalculateMrpShortageAsync([wo1.Id, 0, -5]);
+        Assert.Equal(400, zeroIdRes.StatusCode);
+        Assert.Equal("MRP_INVALID_SELECTION", zeroIdRes.ErrorCode);
+        var details = Assert.IsType<List<MrpSelectionErrorDetailDto>>(zeroIdRes.Details);
+        Assert.Contains(details, d => d.WorkOrderId == 0 && d.Reason == "NOT_FOUND");
+        Assert.Contains(details, d => d.WorkOrderId == -5 && d.Reason == "NOT_FOUND");
+    }
+
+    [Theory]
+    [InlineData(WorkOrderStatus.Completed)]
+    [InlineData(WorkOrderStatus.Closed)]
+    [InlineData(WorkOrderStatus.Cancelled)]
+    public async Task MrpShortage_RejectsInactiveWorkOrderStatus_WithDetails(string inactiveStatus)
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var speaker = await db.BomItems.FirstAsync(i => i.ItemCode == "NX-SPK-PRO");
+        var wo = new WorkOrder
+        {
+            OrderNo = $"WO-INACT-{inactiveStatus}",
+            BomItemId = speaker.Id,
+            PlannedQty = 10m,
+            Status = inactiveStatus,
+            PlannedDate = DateTime.UtcNow.Date
+        };
+        db.WorkOrders.Add(wo);
+        await db.SaveChangesAsync();
+
+        var svc = new BomService(db);
+        var res = await svc.CalculateMrpShortageAsync([wo.Id]);
+
+        Assert.Equal(400, res.StatusCode);
+        Assert.Equal("MRP_INVALID_SELECTION", res.ErrorCode);
+        var details = Assert.IsType<List<MrpSelectionErrorDetailDto>>(res.Details);
+        var detail = Assert.Single(details);
+        Assert.Equal(wo.Id, detail.WorkOrderId);
+        Assert.Equal(wo.OrderNo, detail.OrderNo);
+        Assert.Equal(inactiveStatus, detail.Status);
+        Assert.Equal("INVALID_STATUS", detail.Reason);
     }
 
     [Fact]
-    public async Task MrpShortage_SeedSmokeTest_Wo2026110001_ShowsModAmpShortage96Point2()
+    public async Task MrpShortage_SeedSmokeTest_Wo1AndWo2_MatchesExactNumbersAndSortOrder()
     {
         var (db, conn) = await CreateSeededDbAsync();
         await using var _ = conn;
         await using var __ = db;
 
         var wo1 = await db.WorkOrders.FirstAsync(w => w.OrderNo == "WO-202611-0001");
+        var wo2 = await db.WorkOrders.FirstAsync(w => w.OrderNo == "WO-202611-0002");
         var svc = new BomService(db);
-        var res = await svc.CalculateMrpShortageAsync([wo1.Id]);
+        var res = await svc.CalculateMrpShortageAsync([wo1.Id, wo2.Id]);
 
         Assert.Equal(200, res.StatusCode);
-        var amp = res.Response!.Items.Single(i => i.ItemCode == "NX-MOD-AMP");
-        Assert.Equal(96.2m, amp.Shortage);
+        var items = res.Response!.Items;
+        Assert.Equal(96.2m, items.Single(i => i.ItemCode == "NX-MOD-AMP").Shortage);
+        Assert.Equal(606.344m, items.Single(i => i.ItemCode == "CAP-470UF").Shortage);
+        Assert.Equal(17.643m, items.Single(i => i.ItemCode == "IC-DSP-880").Shortage);
+        Assert.Equal(192.5m, items.Single(i => i.ItemCode == "PCB-MCU-M4").Shortage);
+        Assert.Equal(106.25m, items.Single(i => i.ItemCode == "ENC-ABS-02").Shortage);
+
+        for (var i = 1; i < items.Count; i++)
+        {
+            Assert.True(items[i - 1].Shortage >= items[i].Shortage);
+        }
     }
+
+    [Fact]
+    public Task MrpController_EnforcesAuthAndReturns400JsonForInvalidPayloads() => RunWithIsolatedApiAsync(async client =>
+    {
+        // 1. Unauthenticated -> 401
+        var unauthRes = await client.PostAsJsonAsync("/api/mrp/shortage", new { workOrderIds = new[] { 1 } });
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthRes.StatusCode);
+
+        // 2. Finance role -> 403 Forbidden
+        var financeLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.finance", "Demo@1234"));
+        financeLogin.EnsureSuccessStatusCode();
+        var financeAuth = await financeLogin.Content.ReadFromJsonAsync<LoginResponse>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", financeAuth!.Token);
+
+        var finRes = await client.PostAsJsonAsync("/api/mrp/shortage", new { workOrderIds = new[] { 1 } });
+        Assert.Equal(HttpStatusCode.Forbidden, finRes.StatusCode);
+
+        // 3. Planner role with missing workOrderIds or [1, 0] -> 400 application/json MRP_INVALID_SELECTION
+        var plannerLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.planner", "Demo@1234"));
+        plannerLogin.EnsureSuccessStatusCode();
+        var plannerAuth = await plannerLogin.Content.ReadFromJsonAsync<LoginResponse>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", plannerAuth!.Token);
+
+        var missingFieldRes = await client.PostAsJsonAsync("/api/mrp/shortage", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, missingFieldRes.StatusCode);
+        Assert.Equal("application/json", missingFieldRes.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("MRP_INVALID_SELECTION", await missingFieldRes.Content.ReadAsStringAsync());
+
+        var zeroIdRes = await client.PostAsJsonAsync("/api/mrp/shortage", new { workOrderIds = new[] { 1, 0 } });
+        Assert.Equal(HttpStatusCode.BadRequest, zeroIdRes.StatusCode);
+        Assert.Equal("application/json", zeroIdRes.Content.Headers.ContentType?.MediaType);
+        var zeroBody = await zeroIdRes.Content.ReadAsStringAsync();
+        Assert.Contains("MRP_INVALID_SELECTION", zeroBody);
+        Assert.Contains("NOT_FOUND", zeroBody);
+    });
 
     [SkippableFact]
     public async Task MrpShortage_PostgreSql_Optional_MultiLevelAndSharedComponent()

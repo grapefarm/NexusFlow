@@ -98,7 +98,7 @@ public record StockShortageDetailDto(
     decimal OnHandQty
 );
 
-public record MrpShortageRequest(List<int> WorkOrderIds);
+public record MrpShortageRequest(List<int>? WorkOrderIds);
 
 public record MrpSelectionErrorDetailDto(
     int WorkOrderId,

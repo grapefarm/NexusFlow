@@ -113,6 +113,12 @@ export const BomPage: React.FC = () => {
   const loadWorkOrders = useCallback(async () => {
     const { data } = await api.get<WorkOrder[]>('/bom/work-orders');
     setWorkOrders(data);
+    const activeIds = new Set(
+      data
+        .filter((w) => w.status === 'Planned' || w.status === 'Released' || w.status === 'InProgress')
+        .map((w) => w.id)
+    );
+    setSelectedWoIds((prev) => prev.filter((id) => activeIds.has(id)));
   }, []);
 
   useEffect(() => {

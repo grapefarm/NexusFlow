@@ -11,7 +11,7 @@ A full-stack **Operations, Manufacturing (BOM/MRP), Financial Ledger, and RBAC A
 - **Demo URL**: https://nexusflow-a5rl.onrender.com/ (hosted on **Render Free — Singapore**)
 - **API Docs**: https://nexusflow-a5rl.onrender.com/swagger
 - **Cold Start & Reset**: Idle services spin down after ~15 minutes of inactivity; the first request after idle may take **30–60 seconds** for cold start. Each container restart initializes a fresh SQLite demo database automatically via `DatabaseInitializer` + `DataSeeder`.
-- **Demo Accounts** (`Password: Demo@1234`): `demo.admin`, `demo.planner`, `demo.finance` (one-click buttons available on the login page).
+- **Demo Accounts**: `demo.admin / Demo@1234` (full access), plus `demo.planner / Demo@1234` and `demo.finance / Demo@1234` (one-click buttons available on the login page).
 - **Single-Container Deployment (`Dockerfile`)**:
   - Required env vars: `ASPNETCORE_ENVIRONMENT=Production`, `Jwt__Key` (at least 32 random characters).
   - Optional env vars: `EnableSwagger=true` (exposes `/swagger` in Production when enabled).

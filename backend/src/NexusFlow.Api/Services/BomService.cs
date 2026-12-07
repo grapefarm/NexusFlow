@@ -66,31 +66,30 @@ public class BomService
         var materialAggregator = new Dictionary<string, (string Name, string Unit, decimal PerBatchWithScrap, decimal UnitCost)>();
         var visited = new HashSet<int>();
 
-        BomTreeNodeDto BuildNode(BomItem current, decimal qtyPerBatch, decimal scrapPct, decimal factor, int level)
+        BomTreeNodeDto BuildNode(BomItem current, decimal qtyPerBatch, decimal scrapPct, decimal reqQty, int level)
         {
-            var effectivePerBatch = qtyPerBatch * (1m + scrapPct / 100m);
-            var reqQty = Math.Round(effectivePerBatch * factor, 4);
             var childLinks = visited.Add(current.Id) && childrenMap.TryGetValue(current.Id, out var list)
                 ? list
                 : new List<BomComponent>();
 
             var childNodes = new List<BomTreeNodeDto>();
-            var scale = current.StandardBatchSize <= 0 ? 1m : effectivePerBatch / current.StandardBatchSize;
-            foreach (var link in ExplodeSingleLevel(current, childLinks, items, current.StandardBatchSize <= 0 ? 1m : current.StandardBatchSize))
+            var scale = current.StandardBatchSize <= 0 ? 1m : (qtyPerBatch * (1m + scrapPct / 100m)) / current.StandardBatchSize;
+            foreach (var item in ExplodeSingleLevel(current, childLinks, items, reqQty))
             {
-                childNodes.Add(BuildNode(link.Child, link.Link.QuantityPerBatch * scale, link.Link.ScrapRatePercent, factor, level + 1));
+                childNodes.Add(BuildNode(item.Child, item.Link.QuantityPerBatch * scale, item.Link.ScrapRatePercent, item.RequiredQty, level + 1));
             }
             visited.Remove(current.Id);
 
             if (childNodes.Count == 0 && level > 0)
             {
+                var rootPerBatch = qtyPerBatch * (1m + scrapPct / 100m);
                 if (materialAggregator.TryGetValue(current.ItemCode, out var existing))
                 {
-                    materialAggregator[current.ItemCode] = (existing.Name, existing.Unit, existing.PerBatchWithScrap + effectivePerBatch, current.UnitCost);
+                    materialAggregator[current.ItemCode] = (existing.Name, existing.Unit, existing.PerBatchWithScrap + rootPerBatch, current.UnitCost);
                 }
                 else
                 {
-                    materialAggregator[current.ItemCode] = (current.ItemName, current.Unit, effectivePerBatch, current.UnitCost);
+                    materialAggregator[current.ItemCode] = (current.ItemName, current.Unit, rootPerBatch, current.UnitCost);
                 }
             }
 
@@ -107,14 +106,14 @@ public class BomService
                 current.Unit,
                 Math.Round(qtyPerBatch, 4),
                 scrapPct,
-                level == 0 ? plannedQty : reqQty,
+                reqQty,
                 nodeCost,
                 level,
                 childNodes
             );
         }
 
-        var tree = BuildNode(root, stdBatch, 0m, totalBatchFactor, 0);
+        var tree = BuildNode(root, stdBatch, 0m, plannedQty, 0);
 
         var flattened = materialAggregator
             .OrderBy(kv => kv.Key)
@@ -179,7 +178,6 @@ public class BomService
     public async Task<MrpCalculationResult> CalculateMrpShortageAsync(List<int>? workOrderIds)
     {
         var distinctIds = (workOrderIds ?? [])
-            .Where(id => id > 0)
             .Distinct()
             .ToList();
 
