@@ -178,7 +178,11 @@
     "INV_CONCURRENCY_CONFLICT": "Inventory was updated by another user. Please refresh and try again.",
     "DOC_NUMBER_CONFLICT": "Document number allocation conflicted under concurrency. Please retry.",
     "MRP_INVALID_SELECTION": "Please select between 1 and 50 active work orders (Planned, Released, or In Progress).",
-    "BOM_CYCLE_DETECTED": "Cycle detected in BOM structure; MRP calculation aborted.",
+    "BOM_CYCLE_DETECTED": "Cycle detected in BOM structure; operation aborted.",
+    "GL_COST_MISSING": "Standard cost is missing or zero for one or more items; posting rolled back.",
+    "GL_DUPLICATE_POSTING": "This source document has already been posted to the General Ledger.",
+    "GL_ACCOUNT_NOT_FOUND": "Configured General Ledger account was not found; posting rolled back.",
+    "GL_IMBALANCE": "Journal voucher debit and credit totals do not balance; posting rolled back.",
     "ADMIN_RBAC_REQUIRED": "ADMIN role must retain RBAC_ADMIN permission.",
     "UNKNOWN": "An unexpected error occurred. Please try again."
   },

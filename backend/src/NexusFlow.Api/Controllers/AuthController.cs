@@ -21,7 +21,10 @@ public class AuthController : ControllerBase
         _jwt = jwt;
     }
 
+    /// <summary>Authenticate user and issue a JWT Bearer access token.</summary>
     [HttpPost("login")]
+    [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest req)
     {
         var user = await _db.Users

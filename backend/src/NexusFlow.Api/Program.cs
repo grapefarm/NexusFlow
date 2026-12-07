@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -6,6 +7,7 @@ using Microsoft.OpenApi.Models;
 using NexusFlow.Api.Infrastructure.Auth;
 using NexusFlow.Api.Infrastructure.Config;
 using NexusFlow.Api.Infrastructure.Data;
+using NexusFlow.Api.Infrastructure.Observability;
 using NexusFlow.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -76,10 +78,18 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddControllers();
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database");
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "NexusFlow Enterprise Portal API", Version = "v1" });
+    var xmlFile = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+    if (File.Exists(xmlPath))
+    {
+        c.IncludeXmlComments(xmlPath);
+    }
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -178,7 +188,10 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok(new { status = "healthy", utc = DateTime.UtcNow }));
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = HealthMetadataProvider.WriteHealthResponseAsync
+}).AllowAnonymous();
 app.MapFallback("/api/{**slug}", (HttpContext ctx) =>
     Results.NotFound(new { code = "API_NOT_FOUND", message = $"Endpoint '{ctx.Request.Path}' not found." }));
 app.MapFallback("/health/{**slug}", () => Results.NotFound());

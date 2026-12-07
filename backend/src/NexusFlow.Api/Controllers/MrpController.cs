@@ -17,7 +17,14 @@ public class MrpController : ControllerBase
         _bomService = bomService;
     }
 
+    /// <summary>Calculate multi-level MRP net shortages across selected active work orders.</summary>
+    /// <remarks>Returns 400 with code <c>MRP_INVALID_SELECTION</c> for invalid/inactive work orders, or 409 with <c>BOM_CYCLE_DETECTED</c>.</remarks>
     [HttpPost("shortage")]
+    [ProducesResponseType(typeof(MrpShortageResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<MrpShortageResponse>> CalculateShortage([FromBody] MrpShortageRequest req)
     {
         var result = await _bomService.CalculateMrpShortageAsync(req.WorkOrderIds);

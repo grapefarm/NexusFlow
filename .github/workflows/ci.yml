@@ -73,5 +73,8 @@ jobs:
       - name: Check i18n key parity
         run: npm run i18n:check
 
+      - name: Run unit tests
+        run: npm run test
+
       - name: Build
         run: npm run build

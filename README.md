@@ -129,6 +129,32 @@ Web UI: `http://localhost:8080` · API: `http://localhost:5088`
 
 ---
 
+## Testing
+
+See the **CI** badge at the top of this README for live build and test status on `main`.
+
+### Backend (.NET 8 + xUnit)
+
+```bash
+cd backend
+dotnet test NexusFlow.sln -c Release
+```
+
+- **Default run (SQLite in-memory & isolated file DBs)**: covers BOM explosion & cycle detection, multi-level MRP shortage & LLC netting, work order lifecycle, atomic document numbering (`WO`/`ISS`/`RCV`/`JV`, timezone period boundary, concurrency retries), inventory optimistic concurrency, GL auto-posting & WIP zeroing, startup fail-fast checks, `/health`, and RBAC authorization.
+- **Optional PostgreSQL integration suite**: set `NEXUSFLOW_PG_TEST_CONNECTION` to a PostgreSQL connection string to also run EF Core migrations, atomic `INSERT ... ON CONFLICT ... RETURNING` numbering, concurrency, and GL auto-posting tests against PostgreSQL (CI runs both SQLite and PostgreSQL 16).
+
+### Frontend (Vitest + React Testing Library + MSW)
+
+```bash
+cd frontend
+npm run i18n:check
+npm run test
+npm run test:coverage
+```
+
+- **Scope**: i18n key parity across `en` / `zh-TW` / `ja`, API error-code-to-i18n mapping (`getApiErrorMessage`), login & error/redirect flows (`LoginPage`), MRP work-order selection & shortage highlighting (`BomPage`), auto-posted voucher badges (`LedgerPage`), and runtime language switching — using MSW (`onUnhandledRequest: "error"`) without snapshot tests.
+- **CI Pipeline (`.github/workflows/ci.yml`)**: `backend` job runs restore, Release build, and SQLite + PostgreSQL 16 tests; `frontend` job runs `npm ci`, `npm run i18n:check`, `npm run test`, and `npm run build`.
+
 ## Known Limitations / Roadmap
 
 - **Standard Costing & Variances**: Auto-posted General Ledger vouchers (`ISS` / `RCV`) value inventory movements using a unified BOM-rolled-up standard cost (`RawMaterial` from `UnitCost`; `SubAssembly` / `Finished` rolled up recursively via BOM). Material price/usage variances and 2-decimal rounding residuals on WIP are not yet posted to variance accounts.

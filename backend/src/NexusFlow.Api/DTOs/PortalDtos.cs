@@ -216,6 +216,12 @@ public record LedgerReportResponse(
     List<LedgerRowDto> Rows
 );
 
+public record ApiErrorResponse(
+    string Code,
+    string Message,
+    object? Details = null
+);
+
 public record AuditLogDto(
     long Id,
     DateTime TimestampUtc,

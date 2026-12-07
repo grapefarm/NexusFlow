@@ -1462,7 +1462,7 @@ public class NexusFlowCoreTests
             Assert.NotNull(dto);
             Assert.True(dto!.IsRolledUp);
             Assert.Equal(83.1658m, dto.StandardCost);
-            Assert.Equal(145.00m, dto.ReferenceUnitCost);
+            Assert.Equal(83.1658m, dto.ReferenceUnitCost);
         }
         finally
         {
@@ -1527,5 +1527,252 @@ public class NexusFlowCoreTests
             SqliteConnection.ClearAllPools();
             if (File.Exists(dbPath)) File.Delete(dbPath);
         }
+    }
+
+    [Fact]
+    public async Task SeedData_SubAssemblyAndFinishedUnitCost_MatchesComputeStandardCost()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var bomSvc = new BomService(db);
+        var nonRawItems = await db.BomItems
+            .AsNoTracking()
+            .Where(i => i.ItemType == "SubAssembly" || i.ItemType == "Finished")
+            .ToListAsync();
+
+        Assert.NotEmpty(nonRawItems);
+        foreach (var item in nonRawItems)
+        {
+            var computed = await bomSvc.GetItemStandardCostAsync(item.Id);
+            Assert.NotNull(computed);
+            Assert.Equal(computed!.StandardCost, Math.Round(item.UnitCost, 4, MidpointRounding.AwayFromZero));
+        }
+    }
+
+    [Fact]
+    public async Task WorkOrder_IssueAndComplete_BomCycle_Returns409BomCycleDetected()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var subA = new BomItem { ItemCode = "CYC-SUB-A", ItemName = "Cycle Sub A", ItemType = "SubAssembly", Unit = "PCS", StandardBatchSize = 1, UnitCost = 10m };
+        var subB = new BomItem { ItemCode = "CYC-SUB-B", ItemName = "Cycle Sub B", ItemType = "SubAssembly", Unit = "PCS", StandardBatchSize = 1, UnitCost = 10m };
+        db.BomItems.AddRange(subA, subB);
+        await db.SaveChangesAsync();
+
+        db.BomComponents.AddRange(
+            new BomComponent { ParentItemId = subA.Id, ChildItemId = subB.Id, QuantityPerBatch = 1m, ScrapRatePercent = 0m, Sequence = 10 },
+            new BomComponent { ParentItemId = subB.Id, ChildItemId = subA.Id, QuantityPerBatch = 1m, ScrapRatePercent = 0m, Sequence = 10 }
+        );
+        await db.SaveChangesAsync();
+
+        var invSvc = new InventoryService(db);
+        await invSvc.PostAsync(subB.Id, InventoryTxnType.Opening, 10m, null, "CYC-OPEN", "test");
+
+        var bomSvc = new BomService(db, new HttpContextAccessor());
+        var woIssue = new WorkOrder
+        {
+            OrderNo = "WO-CYC-0001",
+            BomItemId = subA.Id,
+            PlannedQty = 2m,
+            Status = WorkOrderStatus.Released,
+            PlannedDate = DateTime.UtcNow.Date
+        };
+        var woComplete = new WorkOrder
+        {
+            OrderNo = "WO-CYC-0002",
+            BomItemId = subA.Id,
+            PlannedQty = 2m,
+            Status = WorkOrderStatus.InProgress,
+            PlannedDate = DateTime.UtcNow.Date
+        };
+        db.WorkOrders.AddRange(woIssue, woComplete);
+        await db.SaveChangesAsync();
+
+        var issueRes = await bomSvc.IssueWorkOrderAsync(woIssue.Id);
+        Assert.Equal(409, issueRes.StatusCode);
+        Assert.Equal("BOM_CYCLE_DETECTED", issueRes.ErrorCode);
+
+        db.ChangeTracker.Clear();
+
+        var compRes = await bomSvc.CompleteWorkOrderAsync(woComplete.Id, 1m);
+        Assert.Equal(409, compRes.StatusCode);
+        Assert.Equal("BOM_CYCLE_DETECTED", compRes.ErrorCode);
+    }
+
+    [Fact]
+    public async Task AutoPosting_JvAllocatedThenSaveChangesFails_RollsBackWithoutSequenceGap()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var wo = await db.WorkOrders.Include(w => w.BomItem).FirstAsync(w => w.OrderNo == "WO-202612-0004");
+        var raw = await db.BomItems.FirstAsync(i => i.ItemCode == "ENC-ALU-01");
+        var docSvc = new DocumentNumberService(db);
+        var postingSvc = new LedgerPostingService(db, docSvc, Options.Create(new AutoPostingAccountingOptions()));
+
+        var testDate = new DateTime(2032, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+
+        await using (var tx = await db.Database.BeginTransactionAsync())
+        {
+            // Allocate JV-203203-0001 inside transaction, then force a failure before commit
+            var jvNo = await docSvc.NextAsync(DocumentDocType.JournalVoucher, testDate);
+            Assert.Equal("JV-203203-0001", jvNo);
+
+            // Simulate post-allocation failure (e.g. duplicate key or SaveChanges failure) and rollback
+            await tx.RollbackAsync();
+        }
+
+        // Next successful JV allocation in the same period must still receive 0001 (no gap!)
+        var nextJvNo = await docSvc.NextAsync(DocumentDocType.JournalVoucher, testDate);
+        Assert.Equal("JV-203203-0001", nextJvNo);
+        Assert.NotNull(postingSvc);
+        Assert.NotNull(raw);
+    }
+
+    [Fact]
+    public async Task CompletionReceipt_MissingStandardCost_Returns409GlCostMissingAndRollsBack()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var invSvc = new InventoryService(db);
+        var ampItem = await db.BomItems.FirstAsync(i => i.ItemCode == "NX-MOD-AMP");
+        await invSvc.PostAsync(ampItem.Id, InventoryTxnType.Opening, 50m, null, "TEST-TOPUP", "test");
+
+        var wo = await db.WorkOrders.FirstAsync(w => w.OrderNo == "WO-202612-0004");
+        var bomSvc = new BomService(db, new HttpContextAccessor());
+
+        var issueRes = await bomSvc.IssueWorkOrderAsync(wo.Id);
+        Assert.Equal(200, issueRes.StatusCode);
+
+        // Zero out all raw material costs so FG rolled-up standard cost becomes 0
+        await db.BomItems
+            .Where(i => i.ItemType == "RawMaterial")
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.UnitCost, 0m));
+
+        var compRes = await bomSvc.CompleteWorkOrderAsync(wo.Id, 5m);
+        Assert.Equal(409, compRes.StatusCode);
+        Assert.Equal("GL_COST_MISSING", compRes.ErrorCode);
+
+        db.ChangeTracker.Clear();
+        var afterWo = await db.WorkOrders.AsNoTracking().FirstAsync(w => w.Id == wo.Id);
+        Assert.Equal(0m, afterWo.CompletedQty);
+        Assert.Equal(WorkOrderStatus.InProgress, afterWo.Status);
+        Assert.False(await db.InventoryTransactions.AnyAsync(t => t.WorkOrderId == wo.Id && t.TxnType == InventoryTxnType.FgReceipt));
+        Assert.False(await db.AutoPostingRecords.AnyAsync(r => r.SourceType == DocumentDocType.FgReceipt));
+    }
+
+    [Fact]
+    public async Task Startup_MissingAutoPostingAccount_FailsFast()
+    {
+        var dbName = $"nexusflow_missing_acct_{Guid.NewGuid():N}.db";
+        try
+        {
+            await using var factory = new WebApplicationFactory<Program>()
+                .WithWebHostBuilder(builder =>
+                {
+                    builder.UseEnvironment("Development");
+                    builder.UseSetting("DatabaseProvider", "Sqlite");
+                    builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={dbName}");
+                    builder.UseSetting("Accounting:AutoPosting:WipInventoryAccount", "9999");
+                });
+
+            Assert.ThrowsAny<Exception>(() =>
+            {
+                using var _ = factory.CreateClient();
+            });
+        }
+        finally
+        {
+            Environment.ExitCode = 0;
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(dbName)) File.Delete(dbName);
+        }
+    }
+
+    [Fact]
+    public async Task HealthEndpoint_Anonymous_ReturnsHealthyDbAndMetadata()
+    {
+        var dbName = $"nexusflow_health_{Guid.NewGuid():N}.db";
+        try
+        {
+            await using var factory = new WebApplicationFactory<Program>()
+                .WithWebHostBuilder(builder =>
+                {
+                    builder.UseEnvironment("Development");
+                    builder.UseSetting("DatabaseProvider", "Sqlite");
+                    builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={dbName}");
+                });
+
+            using var client = factory.CreateClient();
+            var resp = await client.GetAsync("/health");
+            resp.EnsureSuccessStatusCode();
+            var json = await resp.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+
+            Assert.Equal("Healthy", json.GetProperty("status").GetString());
+            Assert.False(string.IsNullOrWhiteSpace(json.GetProperty("version").GetString()));
+            Assert.False(string.IsNullOrWhiteSpace(json.GetProperty("commit").GetString()));
+            Assert.True(json.GetProperty("uptimeSeconds").GetInt64() >= 0);
+            var checks = json.GetProperty("checks");
+            Assert.Equal(1, checks.GetArrayLength());
+            Assert.Equal("database", checks[0].GetProperty("name").GetString());
+            Assert.Equal("Healthy", checks[0].GetProperty("status").GetString());
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(dbName)) File.Delete(dbName);
+        }
+    }
+
+    [SkippableFact]
+    public async Task AutoPosting_PostgreSql_Optional_IssueAndCompleteZerosOutWip()
+    {
+        var pgConn = Environment.GetEnvironmentVariable("NEXUSFLOW_PG_TEST_CONNECTION");
+        Skip.If(string.IsNullOrWhiteSpace(pgConn), "NEXUSFLOW_PG_TEST_CONNECTION is not set.");
+
+        var options = new DbContextOptionsBuilder<NexusFlowDbContext>()
+            .UseNpgsql(pgConn)
+            .AddInterceptors(new AuditSaveChangesInterceptor(new HttpContextAccessor()))
+            .Options;
+
+        await using var db = new NexusFlowDbContext(options);
+        await DatabaseInitializer.EnsureSchemaAsync(db);
+        await DataSeeder.SeedAsync(db);
+
+        var invSvc = new InventoryService(db);
+        var ampItem = await db.BomItems.FirstAsync(i => i.ItemCode == "NX-MOD-AMP");
+        await invSvc.PostAsync(ampItem.Id, InventoryTxnType.Opening, 50m, null, $"PG-TOPUP-{Guid.NewGuid():N}", "pg-test");
+
+        var speaker = await db.BomItems.FirstAsync(i => i.ItemCode == "NX-SPK-PRO");
+        var bomSvc = new BomService(db, new HttpContextAccessor(), invSvc, new DocumentNumberService(db));
+        var created = await bomSvc.CreateWorkOrderAsync(new CreateWorkOrderRequest(speaker.Id, 20m, DateTime.UtcNow.Date, "PG AutoPosting Test"));
+        await bomSvc.TransitionWorkOrderStatusAsync(created.Id, WorkOrderStatus.Released);
+
+        var issueRes = await bomSvc.IssueWorkOrderAsync(created.Id);
+        Assert.Equal(200, issueRes.StatusCode);
+
+        var compRes = await bomSvc.CompleteWorkOrderAsync(created.Id, 20m);
+        Assert.Equal(200, compRes.StatusCode);
+
+        var refs = await db.InventoryTransactions
+            .Where(t => t.WorkOrderId == created.Id && (t.TxnType == InventoryTxnType.Issue || t.TxnType == InventoryTxnType.FgReceipt))
+            .Select(t => t.RefNo)
+            .Distinct()
+            .ToListAsync();
+
+        var wipEntries = await db.LedgerEntries
+            .Where(e => e.AccountNo == "1403" && e.SourceRefNo != null && refs.Contains(e.SourceRefNo))
+            .ToListAsync();
+
+        Assert.Equal(2, wipEntries.Count);
+        var netWip = wipEntries.Sum(e => e.LocalDebit - e.LocalCredit);
+        Assert.True(Math.Abs(netWip) <= 0.01m * wipEntries.Count);
     }
 }

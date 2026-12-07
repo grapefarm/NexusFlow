@@ -178,7 +178,11 @@
     "INV_CONCURRENCY_CONFLICT": "他の処理によって在庫が更新されました。画面を再読み込みしてやり直してください。",
     "DOC_NUMBER_CONFLICT": "伝票番号の採番で競合が発生しました。もう一度お試しください。",
     "MRP_INVALID_SELECTION": "有効な製造指図（計画済・発行済・製造中）を 1〜50 件選択してください。",
-    "BOM_CYCLE_DETECTED": "BOM構成に循環参照が検出されたため、MRP計算を中止しました。",
+    "BOM_CYCLE_DETECTED": "BOM構成に循環参照が検出されたため、処理を中止しました。",
+    "GL_COST_MISSING": "標準原価が未設定または0の品目があるため、転記をロールバックしました。",
+    "GL_DUPLICATE_POSTING": "この参照伝票はすでに総勘定元帳へ転記済みです。",
+    "GL_ACCOUNT_NOT_FOUND": "設定された総勘定元帳勘定科目が見つからないためロールバックしました。",
+    "GL_IMBALANCE": "仕訳伝票の借方・貸方合計が一致しないためロールバックしました。",
     "ADMIN_RBAC_REQUIRED": "ADMINロールからRBAC_ADMIN権限を削除することはできません。",
     "UNKNOWN": "予期しないエラーが発生しました。もう一度お試しください。"
   },

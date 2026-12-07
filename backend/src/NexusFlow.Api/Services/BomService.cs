@@ -7,6 +7,12 @@ using NexusFlow.Api.Infrastructure.Data;
 
 namespace NexusFlow.Api.Services;
 
+public sealed class BomCycleException(string itemCode)
+    : InvalidOperationException($"BOM cycle detected at item '{itemCode}'.")
+{
+    public string ItemCode { get; } = itemCode;
+}
+
 public class BomService
 {
     private readonly NexusFlowDbContext _db;
@@ -187,7 +193,7 @@ public class BomService
             return (item.UnitCost, false);
 
         if (!visiting.Add(itemId))
-            throw new InvalidOperationException($"BOM cycle detected at item '{item.ItemCode}'.");
+            throw new BomCycleException(item.ItemCode);
 
         decimal total = 0m;
         foreach (var (_, child, reqQtyPerUnit) in ExplodeSingleLevel(item, childLinks, items, 1m))
@@ -707,6 +713,10 @@ public class BomService
                     200);
             });
         }
+        catch (BomCycleException ex)
+        {
+            return new WorkOrderActionResult(null, 409, "BOM_CYCLE_DETECTED", ex.Message);
+        }
         catch (MissingStandardCostException ex)
         {
             return new WorkOrderActionResult(null, 409, "GL_COST_MISSING", ex.Message);
@@ -801,6 +811,10 @@ public class BomService
                     ToWorkOrderDto(entity, entity.BomItem.ItemCode, entity.BomItem.ItemName),
                     200);
             });
+        }
+        catch (BomCycleException ex)
+        {
+            return new WorkOrderActionResult(null, 409, "BOM_CYCLE_DETECTED", ex.Message);
         }
         catch (MissingStandardCostException ex)
         {

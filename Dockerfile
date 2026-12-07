@@ -8,9 +8,10 @@ RUN npm run build
 
 # Stage 2: Publish .NET 8 Web API
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS api-build
+ARG GIT_SHA=dev
 WORKDIR /src
 COPY backend/ ./
-RUN dotnet publish src/NexusFlow.Api/NexusFlow.Api.csproj -c Release -o /app/publish
+RUN dotnet publish src/NexusFlow.Api/NexusFlow.Api.csproj -c Release -p:SourceRevisionId=${GIT_SHA} -o /app/publish
 
 # Stage 3: Single-container runtime serving API + SPA static files from wwwroot
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime

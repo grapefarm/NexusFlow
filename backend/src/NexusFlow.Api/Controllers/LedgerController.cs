@@ -23,7 +23,11 @@ public class LedgerController : ControllerBase
         return Ok(await _ledgerService.GetAccountOptionsAsync());
     }
 
+    /// <summary>Query General Ledger entries with opening balances, running balances, and auto-posting source metadata.</summary>
     [HttpPost("query")]
+    [ProducesResponseType(typeof(LedgerReportResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<LedgerReportResponse>> Query([FromBody] LedgerQueryRequest req)
     {
         var acceptLang = Request.Headers.AcceptLanguage.ToString();

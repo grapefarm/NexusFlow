@@ -25,7 +25,11 @@ public class BomController : ControllerBase
         return Ok(items);
     }
 
+    /// <summary>Compute rolled-up standard cost for a BOM item (SubAssembly/Finished rolled up recursively; RawMaterial uses UnitCost).</summary>
     [HttpGet("items/{id:int}/standard-cost")]
+    [ProducesResponseType(typeof(BomItemStandardCostDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<BomItemStandardCostDto>> GetItemStandardCost(int id)
     {
         try
@@ -54,7 +58,10 @@ public class BomController : ControllerBase
         return Ok(await _bomService.GetWorkOrdersAsync());
     }
 
+    /// <summary>Create a new Planned work order with atomic WO-yyyyMM-NNNN numbering.</summary>
     [HttpPost("work-orders")]
+    [ProducesResponseType(typeof(WorkOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<WorkOrderDto>> CreateWorkOrder([FromBody] CreateWorkOrderRequest req)
     {
         try
@@ -80,11 +87,22 @@ public class BomController : ControllerBase
     public Task<ActionResult<WorkOrderDto>> CloseWorkOrder(int id)
         => TransitionAsync(id, WorkOrderStatus.Closed);
 
+    /// <summary>Issue required materials for a work order (ISS-yyyyMM-NNNN) and auto-post balanced GL journal voucher (JV-yyyyMM-NNNN).</summary>
+    /// <remarks>Returns 409 with <c>INV_INSUFFICIENT_STOCK</c>, <c>GL_COST_MISSING</c>, <c>BOM_CYCLE_DETECTED</c>, <c>WO_ALREADY_FULLY_ISSUED</c>, or <c>DOC_NUMBER_CONFLICT</c>.</remarks>
     [HttpPost("work-orders/{id:int}/issue")]
+    [ProducesResponseType(typeof(WorkOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<WorkOrderDto>> IssueWorkOrder(int id)
         => ToActionResult(await _bomService.IssueWorkOrderAsync(id));
 
+    /// <summary>Record finished-goods completion (RCV-yyyyMM-NNNN) and auto-post WIP-to-FG GL journal voucher (JV-yyyyMM-NNNN).</summary>
+    /// <remarks>Returns 400 (<c>INVALID_QTY</c>) or 409 (<c>WO_OVER_COMPLETION</c>, <c>GL_COST_MISSING</c>, <c>BOM_CYCLE_DETECTED</c>, <c>DOC_NUMBER_CONFLICT</c>).</remarks>
     [HttpPost("work-orders/{id:int}/complete")]
+    [ProducesResponseType(typeof(WorkOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<WorkOrderDto>> CompleteWorkOrder(int id, [FromBody] CompleteWorkOrderRequest req)
         => ToActionResult(await _bomService.CompleteWorkOrderAsync(id, req.Qty));
 

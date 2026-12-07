@@ -6,7 +6,7 @@ using NexusFlow.Api.Services;
 namespace NexusFlow.Api.Infrastructure.Data;
 
 /// <summary>
-/// Seeds realistic, anonymized enterprise & manufacturing mock data on startup
+/// Seeds realistic, anonymized enterprise &amp; manufacturing mock data on startup
 /// so the portfolio runs out-of-the-box without external database backups.
 /// </summary>
 public static class DataSeeder
@@ -156,9 +156,9 @@ public static class DataSeeder
         db.Users.AddRange(users);
 
         // BOM Items (Tech Hardware Manufacturing)
-        var speakerPro = new BomItem { ItemCode = "NX-SPK-PRO", ItemName = "Nexus Smart Speaker Pro", Specification = "Wi-Fi 6 / 360° Spatial Audio", ItemType = "Finished", Unit = "PCS", StandardBatchSize = 50, UnitCost = 145.00m };
-        var hubMini = new BomItem { ItemCode = "NX-HUB-MINI", ItemName = "Nexus Edge IoT Hub Mini", Specification = "Zigbee 3.0 + Matter Bridge", ItemType = "Finished", Unit = "PCS", StandardBatchSize = 100, UnitCost = 62.50m };
-        var ampModule = new BomItem { ItemCode = "NX-MOD-AMP", ItemName = "Class-D Audio Amp Sub-Assembly", Specification = "60W Dual-Channel Module", ItemType = "SubAssembly", Unit = "PCS", StandardBatchSize = 50, UnitCost = 38.00m };
+        var speakerPro = new BomItem { ItemCode = "NX-SPK-PRO", ItemName = "Nexus Smart Speaker Pro", Specification = "Wi-Fi 6 / 360° Spatial Audio", ItemType = "Finished", Unit = "PCS", StandardBatchSize = 50, UnitCost = 83.1658m };
+        var hubMini = new BomItem { ItemCode = "NX-HUB-MINI", ItemName = "Nexus Edge IoT Hub Mini", Specification = "Zigbee 3.0 + Matter Bridge", ItemType = "Finished", Unit = "PCS", StandardBatchSize = 100, UnitCost = 25.629m };
+        var ampModule = new BomItem { ItemCode = "NX-MOD-AMP", ItemName = "Class-D Audio Amp Sub-Assembly", Specification = "60W Dual-Channel Module", ItemType = "SubAssembly", Unit = "PCS", StandardBatchSize = 50, UnitCost = 20.982m };
         var dspChip = new BomItem { ItemCode = "IC-DSP-880", ItemName = "Quad-Core Audio DSP IC", Specification = "QFN-64 / 480MHz", ItemType = "RawMaterial", Unit = "PCS", StandardBatchSize = 100, UnitCost = 11.20m };
         var ampPcb = new BomItem { ItemCode = "PCB-AMP-V2", ItemName = "4-Layer Amplifier PCB", Specification = "FR-4 / ENIG Finish", ItemType = "RawMaterial", Unit = "PCS", StandardBatchSize = 100, UnitCost = 6.80m };
         var cap470 = new BomItem { ItemCode = "CAP-470UF", ItemName = "Low-ESR Polymer Capacitor", Specification = "470uF 25V SMD", ItemType = "RawMaterial", Unit = "PCS", StandardBatchSize = 500, UnitCost = 0.65m };

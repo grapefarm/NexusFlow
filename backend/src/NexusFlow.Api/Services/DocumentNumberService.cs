@@ -130,10 +130,9 @@ public class DocumentNumberService : IDocumentNumberService
                 int allocated;
                 if (seq is null)
                 {
-                    // Detach any stale tracked entry for this (DocType, Period) (e.g., after a prior transaction rollback)
-                    foreach (var stale in _db.ChangeTracker.Entries<DocumentSequence>()
-                        .Where(e => e.Entity.DocType == docType && e.Entity.Period == period)
-                        .ToList())
+                    // Detach any stale tracked DocumentSequence entries (e.g., from a prior rolled-back
+                    // transaction whose auto-increment Id may be reused by SQLite for a different DocType).
+                    foreach (var stale in _db.ChangeTracker.Entries<DocumentSequence>().ToList())
                     {
                         stale.State = EntityState.Detached;
                     }
@@ -172,7 +171,7 @@ public class DocumentNumberService : IDocumentNumberService
                 if (attempt == MaxSqliteRetries)
                     throw new DocumentNumberConflictException(docType, period);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
             {
                 // Concurrent first-insert into a new (DocType, Period) triggers a unique index violation on SQLite;
                 // detach the failed row and retry by reading the now-committed sequence row.
@@ -186,6 +185,9 @@ public class DocumentNumberService : IDocumentNumberService
 
         throw new DocumentNumberConflictException(docType, period);
     }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException ex)
+        => ex.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true;
 
     private static void AddParam(System.Data.Common.DbCommand cmd, string name, object value)
     {

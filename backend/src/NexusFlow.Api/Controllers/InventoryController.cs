@@ -17,13 +17,21 @@ public class InventoryController : ControllerBase
         _inventoryService = inventoryService;
     }
 
+    /// <summary>List current on-hand inventory balances across all items.</summary>
     [HttpGet("balances")]
+    [ProducesResponseType(typeof(List<InventoryBalanceDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<List<InventoryBalanceDto>>> GetBalances()
     {
         return Ok(await _inventoryService.GetBalancesAsync());
     }
 
+    /// <summary>List immutable inventory transaction history for a specific item.</summary>
     [HttpGet("items/{itemId:int}/transactions")]
+    [ProducesResponseType(typeof(List<InventoryTransactionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<List<InventoryTransactionDto>>> GetItemTransactions(int itemId)
     {
         return Ok(await _inventoryService.GetTransactionsByItemAsync(itemId));
