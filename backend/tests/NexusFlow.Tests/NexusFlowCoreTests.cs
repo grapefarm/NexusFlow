@@ -1683,10 +1683,11 @@ public class NexusFlowCoreTests
                     builder.UseSetting("Accounting:AutoPosting:WipInventoryAccount", "9999");
                 });
 
-            Assert.ThrowsAny<Exception>(() =>
+            var ex = Assert.Throws<InvalidOperationException>(() =>
             {
                 using var _ = factory.CreateClient();
             });
+            Assert.Contains("The server has not been started", ex.Message, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {

@@ -22,6 +22,14 @@ describe('getApiErrorMessage', () => {
     expect(
       getApiErrorMessage({ response: { data: { code: 'GL_DUPLICATE_POSTING' } } }, t)
     ).toBe(t('errors.GL_DUPLICATE_POSTING'));
+
+    expect(
+      getApiErrorMessage({ response: { data: { code: 'GL_ACCOUNT_NOT_FOUND' } } }, t)
+    ).toBe(t('errors.GL_ACCOUNT_NOT_FOUND'));
+
+    expect(
+      getApiErrorMessage({ response: { data: { code: 'GL_IMBALANCE' } } }, t)
+    ).toBe(t('errors.GL_IMBALANCE'));
   });
 
   it('falls back to generic errors.UNKNOWN for unknown error codes without message', async () => {
