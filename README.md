@@ -2,12 +2,15 @@
 
 [![CI](https://github.com/grapefarm/NexusFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/grapefarm/NexusFlow/actions/workflows/ci.yml)
 
+**Live Demo:** https://nexusflow-a5rl.onrender.com/ · **API Docs (Swagger):** https://nexusflow-a5rl.onrender.com/swagger
+
 A full-stack **Operations, Manufacturing (BOM/MRP), Financial Ledger, and RBAC Audit Platform** built with **.NET 8**, **Entity Framework Core**, **PostgreSQL / SQLite**, and **React + TypeScript + MUI**.
 
 ## Live Demo
 
-- **Demo URL**: `TBD (Cloud Run / Render deployment URL)`
-- **Cold Start & Reset**: On serverless/free-tier hosting, the first request after idle may take a few seconds to wake up. Each container restart initializes a fresh SQLite demo database automatically via `DatabaseInitializer` + `DataSeeder`.
+- **Demo URL**: https://nexusflow-a5rl.onrender.com/ (hosted on **Render Free — Singapore**)
+- **API Docs**: https://nexusflow-a5rl.onrender.com/swagger
+- **Cold Start & Reset**: Idle services spin down after ~15 minutes of inactivity; the first request after idle may take **30–60 seconds** for cold start. Each container restart initializes a fresh SQLite demo database automatically via `DatabaseInitializer` + `DataSeeder`.
 - **Demo Accounts** (`Password: Demo@1234`): `demo.admin`, `demo.planner`, `demo.finance` (one-click buttons available on the login page).
 - **Single-Container Deployment (`Dockerfile`)**:
   - Required env vars: `ASPNETCORE_ENVIRONMENT=Production`, `Jwt__Key` (at least 32 random characters).
