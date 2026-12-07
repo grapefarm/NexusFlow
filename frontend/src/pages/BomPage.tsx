@@ -6,6 +6,10 @@ import {
   Card,
   CardContent,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControl,
   Grid,
   InputLabel,
@@ -86,6 +90,8 @@ export const BomPage: React.FC = () => {
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [notes, setNotes] = useState(() => t('bom.defaultNotes'));
   const [error, setError] = useState('');
+  const [completeTarget, setCompleteTarget] = useState<WorkOrder | null>(null);
+  const [completeQty, setCompleteQty] = useState<number>(0);
 
   const loadExplosion = useCallback(async (itemId: number, qty: number) => {
     if (!itemId) return;
@@ -120,13 +126,51 @@ export const BomPage: React.FC = () => {
     await loadWorkOrders();
   };
 
+  const formatWorkOrderError = (err: unknown): string => {
+    const data = (err as { response?: { data?: { code?: string; message?: string } } })?.response?.data;
+    const baseMsg = getApiErrorMessage(err, t);
+    if (data?.code === 'INV_INSUFFICIENT_STOCK' && data.message) {
+      return `${baseMsg} (${data.message})`;
+    }
+    return baseMsg;
+  };
+
   const handleTransitionStatus = async (id: number, action: 'release' | 'cancel' | 'close') => {
     setError('');
     try {
       await api.patch(`/bom/work-orders/${id}/${action}`);
       await loadWorkOrders();
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err, t));
+      setError(formatWorkOrderError(err));
+    }
+  };
+
+  const handleIssueMaterials = async (id: number) => {
+    setError('');
+    try {
+      await api.post(`/bom/work-orders/${id}/issue`);
+      await loadWorkOrders();
+    } catch (err: unknown) {
+      setError(formatWorkOrderError(err));
+    }
+  };
+
+  const openCompleteDialog = (wo: WorkOrder) => {
+    setError('');
+    setCompleteTarget(wo);
+    setCompleteQty(Math.max(1, wo.plannedQty - wo.completedQty));
+  };
+
+  const handleConfirmComplete = async () => {
+    if (!completeTarget) return;
+    setError('');
+    try {
+      await api.post(`/bom/work-orders/${completeTarget.id}/complete`, { qty: completeQty });
+      setCompleteTarget(null);
+      await loadWorkOrders();
+    } catch (err: unknown) {
+      setCompleteTarget(null);
+      setError(formatWorkOrderError(err));
     }
   };
 
@@ -304,7 +348,7 @@ export const BomPage: React.FC = () => {
               <TableRow sx={{ backgroundColor: '#f8fafc' }}>
                 <TableCell sx={{ fontWeight: 700 }}>{t('bom.orderNo')}</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t('bom.sku')}</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.plannedQtyCol')}</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.progressCol')}</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t('bom.status')}</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t('bom.notes')}</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.action')}</TableCell>
@@ -315,7 +359,9 @@ export const BomPage: React.FC = () => {
                 <TableRow key={wo.id}>
                   <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{wo.orderNo}</TableCell>
                   <TableCell>{wo.itemCode} — {wo.itemName}</TableCell>
-                  <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{wo.plannedQty.toLocaleString(i18n.language)}</TableCell>
+                  <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
+                    {wo.completedQty.toLocaleString(i18n.language)} / {wo.plannedQty.toLocaleString(i18n.language)}
+                  </TableCell>
                   <TableCell>
                     <Chip
                       size="small"
@@ -347,14 +393,45 @@ export const BomPage: React.FC = () => {
                         </>
                       )}
                       {wo.status === 'Released' && (
-                        <Button
-                          size="small"
-                          color="error"
-                          onClick={() => handleTransitionStatus(wo.id, 'cancel')}
-                          sx={{ textTransform: 'none' }}
-                        >
-                          {t('bom.cancel')}
-                        </Button>
+                        <>
+                          <Button
+                            size="small"
+                            variant="contained"
+                            onClick={() => handleIssueMaterials(wo.id)}
+                            sx={{ textTransform: 'none' }}
+                          >
+                            {t('bom.issue')}
+                          </Button>
+                          <Button
+                            size="small"
+                            color="error"
+                            onClick={() => handleTransitionStatus(wo.id, 'cancel')}
+                            sx={{ textTransform: 'none' }}
+                          >
+                            {t('bom.cancel')}
+                          </Button>
+                        </>
+                      )}
+                      {wo.status === 'InProgress' && (
+                        <>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={() => handleIssueMaterials(wo.id)}
+                            sx={{ textTransform: 'none' }}
+                          >
+                            {t('bom.issue')}
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="contained"
+                            color="success"
+                            onClick={() => openCompleteDialog(wo)}
+                            sx={{ textTransform: 'none' }}
+                          >
+                            {t('bom.completeReceipt')}
+                          </Button>
+                        </>
                       )}
                       {wo.status === 'Completed' && (
                         <Button
@@ -367,9 +444,9 @@ export const BomPage: React.FC = () => {
                           {t('bom.close')}
                         </Button>
                       )}
-                      {wo.status !== 'Planned' && wo.status !== 'Released' && wo.status !== 'Completed' && (
+                      {wo.status === 'Cancelled' || wo.status === 'Closed' ? (
                         <Typography variant="caption" sx={{ color: '#94a3b8' }}>—</Typography>
-                      )}
+                      ) : null}
                     </Stack>
                   </TableCell>
                 </TableRow>
@@ -378,6 +455,42 @@ export const BomPage: React.FC = () => {
           </Table>
         </CardContent>
       </Card>
+
+      <Dialog open={Boolean(completeTarget)} onClose={() => setCompleteTarget(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 800 }}>
+          {t('bom.completeDialogTitle', { orderNo: completeTarget?.orderNo })}
+        </DialogTitle>
+        <DialogContent>
+          {completeTarget && (
+            <Stack spacing={2} sx={{ pt: 1 }}>
+              <Typography variant="body2" sx={{ color: '#64748b' }}>
+                {t('bom.completeDialogRemaining', {
+                  completed: completeTarget.completedQty.toLocaleString(i18n.language),
+                  planned: completeTarget.plannedQty.toLocaleString(i18n.language),
+                })}
+              </Typography>
+              <TextField
+                autoFocus
+                fullWidth
+                size="small"
+                type="number"
+                label={t('bom.completeDialogQty')}
+                value={completeQty}
+                onChange={(e) => setCompleteQty(Number(e.target.value))}
+                inputProps={{ min: 0.0001, step: 'any' }}
+              />
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setCompleteTarget(null)} sx={{ textTransform: 'none' }}>
+            {t('bom.cancelDialog')}
+          </Button>
+          <Button variant="contained" color="success" onClick={handleConfirmComplete} sx={{ textTransform: 'none', fontWeight: 700 }}>
+            {t('bom.confirmComplete')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Stack>
   );
 };

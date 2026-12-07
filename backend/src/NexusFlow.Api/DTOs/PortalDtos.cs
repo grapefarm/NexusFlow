@@ -73,6 +73,8 @@ public record BomExplosionResponse(
 
 public record CreateWorkOrderRequest(int BomItemId, decimal PlannedQty, DateTime PlannedDate, string Notes);
 
+public record CompleteWorkOrderRequest(decimal Qty);
+
 public record WorkOrderDto(
     int Id,
     string OrderNo,

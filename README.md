@@ -34,6 +34,7 @@ flowchart LR
 
 3. **Inventory & Work Order Lifecycle**
    - `InventoryBalance` with optimistic concurrency (`Version` EF Core concurrency token) and append-only `InventoryTransaction` ledger (`Opening`, `Issue`, `FgReceipt`, `Adjust`) posted atomically via `InventoryService.PostAsync`.
+   - Material issue (`POST /api/bom/work-orders/{id}/issue`) deducts L1 BOM components inside a single transaction (rejecting shortages with `409 INV_INSUFFICIENT_STOCK` and concurrency conflicts with `409 INV_CONCURRENCY_CONFLICT`), and partial/full FG receipt (`POST /api/bom/work-orders/{id}/complete`) increments finished-goods stock and auto-completes the order.
    - Dedicated **Inventory Inquiry** view with per-item transaction history drawer.
 
 3. **High-Density General Ledger & Native Excel Export**
@@ -113,6 +114,7 @@ Web UI: `http://localhost:8080` · API: `http://localhost:5088`
 
 ## Known Limitations / Roadmap
 
+- **BOM Snapshot on Work Order Release**: Material issue calculates L1 requirements from the current BOM definition at issue time rather than snapshotting BOM lines on work-order release (a production ERP should persist work-order-specific BOM snapshots).
 - **Document Numbering Sequence Table (`DocumentSequences`)**: Work order creation currently uses a DB identity two-step assignment (`WO-{yyyyMM}-{Id:D4}`) inside a transaction with `SuspendAudit()` for SQLite/PostgreSQL compatibility; a production ERP deployment should migrate to a dedicated `DocumentSequences` table (e.g., PostgreSQL `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`) for monthly sequence resets without two-step writes.
 - **Dynamic Nested Menu Tree**: Current navigation renders a flat role-filtered menu list (`MenuItem` items); hierarchical parent/child menu nesting is planned.
 - **Draggable Dashboard Widgets**: Quick-launch shortcuts can be added/removed per user, while drag-and-drop card reordering on the Dashboard is not yet implemented.

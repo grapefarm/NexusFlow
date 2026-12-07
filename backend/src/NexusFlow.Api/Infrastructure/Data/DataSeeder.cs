@@ -20,6 +20,7 @@ public static class DataSeeder
 
         await EnsureInventoryMenuAndPermissionsAsync(db);
         await EnsureOpeningInventoryAsync(db);
+        await EnsurePhase2DemoWorkOrderAsync(db);
     }
 
     private static async Task SeedCoreDataAsync(NexusFlowDbContext db)
@@ -245,5 +246,28 @@ public static class DataSeeder
                 refNo: "OPENING-202612",
                 createdBy: "seed");
         }
+    }
+
+    private static async Task EnsurePhase2DemoWorkOrderAsync(NexusFlowDbContext db)
+    {
+        if (await db.WorkOrders.AnyAsync(w => w.OrderNo == "WO-202612-0004"))
+            return;
+
+        var speaker = await db.BomItems.AsNoTracking().FirstOrDefaultAsync(i => i.ItemCode == "NX-SPK-PRO");
+        if (speaker is null)
+            return;
+
+        db.WorkOrders.Add(new WorkOrder
+        {
+            OrderNo = "WO-202612-0004",
+            BomItemId = speaker.Id,
+            PlannedQty = 20m,
+            CompletedQty = 0m,
+            Status = WorkOrderStatus.Released,
+            PlannedDate = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc),
+            ReleasedAt = new DateTime(2026, 12, 2, 1, 0, 0, DateTimeKind.Utc),
+            Notes = "Small batch ready for issue & completion demo"
+        });
+        await db.SaveChangesAsync();
     }
 }

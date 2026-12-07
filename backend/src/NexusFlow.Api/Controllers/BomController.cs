@@ -58,6 +58,26 @@ public class BomController : ControllerBase
     public Task<ActionResult<WorkOrderDto>> CloseWorkOrder(int id)
         => TransitionAsync(id, WorkOrderStatus.Closed);
 
+    [HttpPost("work-orders/{id:int}/issue")]
+    public async Task<ActionResult<WorkOrderDto>> IssueWorkOrder(int id)
+        => ToActionResult(await _bomService.IssueWorkOrderAsync(id));
+
+    [HttpPost("work-orders/{id:int}/complete")]
+    public async Task<ActionResult<WorkOrderDto>> CompleteWorkOrder(int id, [FromBody] CompleteWorkOrderRequest req)
+        => ToActionResult(await _bomService.CompleteWorkOrderAsync(id, req.Qty));
+
+    private ActionResult<WorkOrderDto> ToActionResult(BomService.WorkOrderActionResult result)
+    {
+        return result.StatusCode switch
+        {
+            200 => Ok(result.WorkOrder),
+            400 => BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage }),
+            404 => NotFound(),
+            409 => Conflict(new { code = result.ErrorCode, message = result.ErrorMessage }),
+            _ => StatusCode(result.StatusCode, new { code = result.ErrorCode, message = result.ErrorMessage })
+        };
+    }
+
     private async Task<ActionResult<WorkOrderDto>> TransitionAsync(int id, string targetStatus)
     {
         var (updated, isInvalidTransition, errorMessage) = await _bomService.TransitionWorkOrderStatusAsync(id, targetStatus);

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using NexusFlow.Api.Domain.Entities;
 using NexusFlow.Api.DTOs;
 using NexusFlow.Api.Infrastructure.Auth;
 using NexusFlow.Api.Infrastructure.Data;
@@ -548,5 +549,190 @@ public class NexusFlowCoreTests
                 try { File.Delete(tempDb); } catch { /* ignore */ }
             }
         }
+    }
+
+    [Fact]
+    public Task WorkOrder_IssueAndPartialComplete_UpdatesInventoryAndTransitionsToCompleted() => RunWithIsolatedApiAsync(async client =>
+    {
+        var plannerLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.planner", "Demo@1234"));
+        plannerLogin.EnsureSuccessStatusCode();
+        var plannerAuth = await plannerLogin.Content.ReadFromJsonAsync<LoginResponse>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", plannerAuth!.Token);
+
+        var beforeBalances = await client.GetFromJsonAsync<List<InventoryBalanceDto>>("/api/inventory/balances");
+        var ampBefore = beforeBalances!.First(b => b.ItemCode == "NX-MOD-AMP").OnHandQty;
+        var aluBefore = beforeBalances!.First(b => b.ItemCode == "ENC-ALU-01").OnHandQty;
+        var drvBefore = beforeBalances!.First(b => b.ItemCode == "SPK-DRV-50").OnHandQty;
+        var fgBefore = beforeBalances!.First(b => b.ItemCode == "NX-SPK-PRO").OnHandQty;
+
+        var workOrders = await client.GetFromJsonAsync<List<WorkOrderDto>>("/api/bom/work-orders");
+        var demoWo = workOrders!.First(w => w.OrderNo == "WO-202612-0004");
+        Assert.Equal("Released", demoWo.Status);
+
+        // Issue materials for 20 PCS NX-SPK-PRO -> transitions to InProgress
+        var issueRes = await client.PostAsync($"/api/bom/work-orders/{demoWo.Id}/issue", null);
+        issueRes.EnsureSuccessStatusCode();
+        var issuedWo = await issueRes.Content.ReadFromJsonAsync<WorkOrderDto>();
+        Assert.Equal("InProgress", issuedWo!.Status);
+
+        // Second issue when already fully issued -> 409 WO_ALREADY_FULLY_ISSUED
+        var reIssueRes = await client.PostAsync($"/api/bom/work-orders/{demoWo.Id}/issue", null);
+        Assert.Equal(HttpStatusCode.Conflict, reIssueRes.StatusCode);
+        Assert.Contains("WO_ALREADY_FULLY_ISSUED", await reIssueRes.Content.ReadAsStringAsync());
+
+        // Verify L1 stocks deducted accurately (factor 20/50 = 0.4 -> 20.2, 20.4, 40.2)
+        var afterIssueBalances = await client.GetFromJsonAsync<List<InventoryBalanceDto>>("/api/inventory/balances");
+        Assert.Equal(ampBefore - 20.2m, afterIssueBalances!.First(b => b.ItemCode == "NX-MOD-AMP").OnHandQty);
+        Assert.Equal(aluBefore - 20.4m, afterIssueBalances!.First(b => b.ItemCode == "ENC-ALU-01").OnHandQty);
+        Assert.Equal(drvBefore - 40.2m, afterIssueBalances!.First(b => b.ItemCode == "SPK-DRV-50").OnHandQty);
+
+        // Partial complete 12 PCS -> stays InProgress
+        var part1Res = await client.PostAsJsonAsync($"/api/bom/work-orders/{demoWo.Id}/complete", new CompleteWorkOrderRequest(12m));
+        part1Res.EnsureSuccessStatusCode();
+        var part1 = await part1Res.Content.ReadFromJsonAsync<WorkOrderDto>();
+        Assert.Equal("InProgress", part1!.Status);
+        Assert.Equal(12m, part1.CompletedQty);
+        Assert.Null(part1.CompletedAt);
+
+        // Over-completion 9 PCS -> 409 WO_OVER_COMPLETION
+        var overRes = await client.PostAsJsonAsync($"/api/bom/work-orders/{demoWo.Id}/complete", new CompleteWorkOrderRequest(9m));
+        Assert.Equal(HttpStatusCode.Conflict, overRes.StatusCode);
+        Assert.Contains("WO_OVER_COMPLETION", await overRes.Content.ReadAsStringAsync());
+
+        // Final complete 8 PCS -> auto Completed + CompletedAt + FG stock increased by 20
+        var part2Res = await client.PostAsJsonAsync($"/api/bom/work-orders/{demoWo.Id}/complete", new CompleteWorkOrderRequest(8m));
+        part2Res.EnsureSuccessStatusCode();
+        var part2 = await part2Res.Content.ReadFromJsonAsync<WorkOrderDto>();
+        Assert.Equal("Completed", part2!.Status);
+        Assert.Equal(20m, part2.CompletedQty);
+        Assert.NotNull(part2.CompletedAt);
+
+        var finalBalances = await client.GetFromJsonAsync<List<InventoryBalanceDto>>("/api/inventory/balances");
+        Assert.Equal(fgBefore + 20m, finalBalances!.First(b => b.ItemCode == "NX-SPK-PRO").OnHandQty);
+    });
+
+    [Fact]
+    public Task WorkOrder_Issue_InsufficientStock_RollsBackCompletely() => RunWithIsolatedApiAsync(async client =>
+    {
+        var plannerLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.planner", "Demo@1234"));
+        plannerLogin.EnsureSuccessStatusCode();
+        var plannerAuth = await plannerLogin.Content.ReadFromJsonAsync<LoginResponse>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", plannerAuth!.Token);
+
+        var beforeBalances = await client.GetFromJsonAsync<List<InventoryBalanceDto>>("/api/inventory/balances");
+        var workOrders = await client.GetFromJsonAsync<List<WorkOrderDto>>("/api/bom/work-orders");
+        var bigWo = workOrders!.First(w => w.OrderNo == "WO-202611-0001"); // 120 PCS needs 121.2 NX-MOD-AMP, only 25 on hand
+
+        var res = await client.PostAsync($"/api/bom/work-orders/{bigWo.Id}/issue", null);
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        var body = await res.Content.ReadAsStringAsync();
+        Assert.Contains("INV_INSUFFICIENT_STOCK", body);
+        Assert.Contains("NX-MOD-AMP", body);
+
+        var afterBalances = await client.GetFromJsonAsync<List<InventoryBalanceDto>>("/api/inventory/balances");
+        Assert.Equal(beforeBalances!.Select(b => (b.ItemCode, b.OnHandQty, b.Version)),
+                     afterBalances!.Select(b => (b.ItemCode, b.OnHandQty, b.Version)));
+
+        var afterWos = await client.GetFromJsonAsync<List<WorkOrderDto>>("/api/bom/work-orders");
+        Assert.Equal("Released", afterWos!.First(w => w.Id == bigWo.Id).Status);
+    });
+
+    [Fact]
+    public Task WorkOrder_Complete_ValidationOrder_ChecksStatusBeforeQty() => RunWithIsolatedApiAsync(async client =>
+    {
+        var plannerLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.planner", "Demo@1234"));
+        plannerLogin.EnsureSuccessStatusCode();
+        var plannerAuth = await plannerLogin.Content.ReadFromJsonAsync<LoginResponse>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", plannerAuth!.Token);
+
+        var workOrders = await client.GetFromJsonAsync<List<WorkOrderDto>>("/api/bom/work-orders");
+        var plannedWo = workOrders!.First(w => w.Status == "Planned");
+
+        // Status != InProgress + qty=0 -> must return 409 WO_INVALID_TRANSITION (not 400 INVALID_QTY)
+        var badStatusRes = await client.PostAsJsonAsync($"/api/bom/work-orders/{plannedWo.Id}/complete", new CompleteWorkOrderRequest(0m));
+        Assert.Equal(HttpStatusCode.Conflict, badStatusRes.StatusCode);
+        Assert.Contains("WO_INVALID_TRANSITION", await badStatusRes.Content.ReadAsStringAsync());
+
+        // Move WO-202612-0004 to InProgress, then test qty=0 -> 400 INVALID_QTY
+        var demoWo = workOrders!.First(w => w.OrderNo == "WO-202612-0004");
+        (await client.PostAsync($"/api/bom/work-orders/{demoWo.Id}/issue", null)).EnsureSuccessStatusCode();
+
+        var badQtyRes = await client.PostAsJsonAsync($"/api/bom/work-orders/{demoWo.Id}/complete", new CompleteWorkOrderRequest(0m));
+        Assert.Equal(HttpStatusCode.BadRequest, badQtyRes.StatusCode);
+        Assert.Contains("INVALID_QTY", await badQtyRes.Content.ReadAsStringAsync());
+    });
+
+    [Fact]
+    public async Task WorkOrder_Issue_ConcurrentModification_Returns409Conflict_OnSqlite()
+    {
+        var (db1, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db1;
+
+        var options2 = new DbContextOptionsBuilder<NexusFlowDbContext>()
+            .UseSqlite(conn)
+            .AddInterceptors(new AuditSaveChangesInterceptor(new HttpContextAccessor()))
+            .Options;
+        await using var db2 = new NexusFlowDbContext(options2);
+
+        var wo = await db1.WorkOrders.FirstAsync(w => w.OrderNo == "WO-202612-0004");
+        var ampItem = await db1.BomItems.FirstAsync(i => i.ItemCode == "NX-MOD-AMP");
+
+        // Pre-load balance in db2 (stale Version = 1) before db1 issues materials
+        var staleBalance = await db2.InventoryBalances.FirstAsync(b => b.ItemId == ampItem.Id);
+        Assert.Equal(1, staleBalance.Version);
+
+        var svc1 = new BomService(db1, new HttpContextAccessor());
+        var res1 = await svc1.IssueWorkOrderAsync(wo.Id);
+        Assert.Equal(200, res1.StatusCode);
+
+        // db2 creates a new 2 PCS work order (4.8 >= 2.02, passes stock check) and hits stale Version=1
+        var speaker = await db2.BomItems.FirstAsync(i => i.ItemCode == "NX-SPK-PRO");
+        var svc2 = new BomService(db2, new HttpContextAccessor());
+        var wo2 = await svc2.CreateWorkOrderAsync(new CreateWorkOrderRequest(speaker.Id, 2m, DateTime.UtcNow.Date, "Concurrent test"));
+        await svc2.TransitionWorkOrderStatusAsync(wo2.Id, WorkOrderStatus.Released);
+
+        var res2 = await svc2.IssueWorkOrderAsync(wo2.Id);
+        Assert.Equal(409, res2.StatusCode);
+        Assert.Equal("INV_CONCURRENCY_CONFLICT", res2.ErrorCode);
+    }
+
+    [SkippableFact]
+    public async Task WorkOrder_Issue_ConcurrentModification_PostgreSql_Optional()
+    {
+        var pgConn = Environment.GetEnvironmentVariable("NEXUSFLOW_PG_TEST_CONNECTION");
+        Skip.If(string.IsNullOrWhiteSpace(pgConn), "NEXUSFLOW_PG_TEST_CONNECTION is not set.");
+
+        var options = new DbContextOptionsBuilder<NexusFlowDbContext>()
+            .UseNpgsql(pgConn)
+            .AddInterceptors(new AuditSaveChangesInterceptor(new HttpContextAccessor()))
+            .Options;
+
+        await using var db1 = new NexusFlowDbContext(options);
+        await DatabaseInitializer.EnsureSchemaAsync(db1);
+        await DataSeeder.SeedAsync(db1);
+
+        await using var db2 = new NexusFlowDbContext(options);
+
+        var speaker = await db1.BomItems.FirstAsync(i => i.ItemCode == "NX-SPK-PRO");
+        var ampItem = await db1.BomItems.FirstAsync(i => i.ItemCode == "NX-MOD-AMP");
+
+        var svc1 = new BomService(db1, new HttpContextAccessor());
+        var wo1 = await svc1.CreateWorkOrderAsync(new CreateWorkOrderRequest(speaker.Id, 2m, DateTime.UtcNow.Date, "PG Concurrent 1"));
+        await svc1.TransitionWorkOrderStatusAsync(wo1.Id, WorkOrderStatus.Released);
+
+        var svc2 = new BomService(db2, new HttpContextAccessor());
+        var wo2 = await svc2.CreateWorkOrderAsync(new CreateWorkOrderRequest(speaker.Id, 2m, DateTime.UtcNow.Date, "PG Concurrent 2"));
+        await svc2.TransitionWorkOrderStatusAsync(wo2.Id, WorkOrderStatus.Released);
+
+        // Pre-load balance in db2 with stale Version before db1 issues
+        _ = await db2.InventoryBalances.FirstAsync(b => b.ItemId == ampItem.Id);
+
+        var res1 = await svc1.IssueWorkOrderAsync(wo1.Id);
+        Assert.Equal(200, res1.StatusCode);
+
+        var res2 = await svc2.IssueWorkOrderAsync(wo2.Id);
+        Assert.Equal(409, res2.StatusCode);
+        Assert.Equal("INV_CONCURRENCY_CONFLICT", res2.ErrorCode);
     }
 }
