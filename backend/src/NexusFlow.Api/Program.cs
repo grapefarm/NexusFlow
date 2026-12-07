@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using NexusFlow.Api.Infrastructure.Auth;
+using NexusFlow.Api.Infrastructure.Config;
 using NexusFlow.Api.Infrastructure.Data;
 using NexusFlow.Api.Services;
 
@@ -31,7 +32,10 @@ builder.Services.AddDbContext<NexusFlowDbContext>((sp, options) =>
     options.AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>());
 });
 
+builder.Services.Configure<AutoPostingAccountingOptions>(
+    builder.Configuration.GetSection(AutoPostingAccountingOptions.SectionName));
 builder.Services.AddScoped<IDocumentNumberService, DocumentNumberService>();
+builder.Services.AddScoped<ILedgerPostingService, LedgerPostingService>();
 builder.Services.AddScoped<BomService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<LedgerService>();
@@ -98,6 +102,17 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
+try
+{
+    CompanyTimeZoneProvider.Resolve(app.Configuration);
+}
+catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
+{
+    app.Logger.LogCritical("Invalid Company:TimeZone configuration: {Message}", ex.Message);
+    Environment.ExitCode = 1;
+    return;
+}
+
 if (!app.Environment.IsDevelopment())
 {
     try
@@ -121,9 +136,28 @@ using (var scope = app.Services.CreateScope())
     {
         await DatabaseInitializer.EnsureSchemaAsync(db, allowRecreateSqlite, app.Logger);
         await DataSeeder.SeedAsync(db);
+
+        var autoPostingOpts = scope.ServiceProvider.GetRequiredService<IOptions<AutoPostingAccountingOptions>>().Value;
+        var requiredAccounts = autoPostingOpts.AllRequiredAccounts();
+        if (requiredAccounts.Count < 4)
+        {
+            throw new InvalidOperationException("Accounting:AutoPosting must configure distinct non-empty accounts for WIP, RawMaterial, SubAssembly, and Finished.");
+        }
+
+        var existingAccounts = await db.LedgerAccounts
+            .AsNoTracking()
+            .Where(a => requiredAccounts.Contains(a.AccountNo))
+            .Select(a => a.AccountNo)
+            .ToListAsync();
+        var missingAccount = requiredAccounts.FirstOrDefault(a => !existingAccounts.Contains(a, StringComparer.OrdinalIgnoreCase));
+        if (missingAccount is not null)
+        {
+            throw new InvalidOperationException($"Accounting:AutoPosting references missing GL account '{missingAccount}' in LedgerAccounts.");
+        }
     }
-    catch (InvalidOperationException)
+    catch (InvalidOperationException ex)
     {
+        app.Logger.LogCritical("{Message}", ex.Message);
         Environment.ExitCode = 1;
         return;
     }

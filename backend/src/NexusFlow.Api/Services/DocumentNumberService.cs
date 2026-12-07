@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NexusFlow.Api.Domain.Entities;
+using NexusFlow.Api.Infrastructure.Config;
 using NexusFlow.Api.Infrastructure.Data;
 
 namespace NexusFlow.Api.Services;
@@ -41,10 +42,7 @@ public class DocumentNumberService : IDocumentNumberService
     {
         _db = db;
         _sqliteSaveFaultHook = sqliteSaveFaultHook;
-        var tzId = configuration?["Company:TimeZone"];
-        if (string.IsNullOrWhiteSpace(tzId))
-            tzId = "Asia/Taipei";
-        _companyTimeZone = TimeZoneInfo.FindSystemTimeZoneById(tzId);
+        _companyTimeZone = CompanyTimeZoneProvider.Resolve(configuration);
     }
 
     public async Task<string> NextAsync(string docType, DateTime? utcNow = null, CancellationToken ct = default)
@@ -168,6 +166,16 @@ public class DocumentNumberService : IDocumentNumberService
             }
             catch (DbUpdateConcurrencyException)
             {
+                if (seq is not null)
+                    _db.Entry(seq).State = EntityState.Detached;
+
+                if (attempt == MaxSqliteRetries)
+                    throw new DocumentNumberConflictException(docType, period);
+            }
+            catch (DbUpdateException)
+            {
+                // Concurrent first-insert into a new (DocType, Period) triggers a unique index violation on SQLite;
+                // detach the failed row and retry by reading the now-committed sequence row.
                 if (seq is not null)
                     _db.Entry(seq).State = EntityState.Detached;
 

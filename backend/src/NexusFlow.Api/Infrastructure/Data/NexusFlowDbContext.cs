@@ -21,6 +21,7 @@ public class NexusFlowDbContext : DbContext
     public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
     public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<AutoPostingRecord> AutoPostingRecords => Set<AutoPostingRecord>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -127,10 +128,22 @@ public class NexusFlowDbContext : DbContext
         modelBuilder.Entity<LedgerEntry>(entity =>
         {
             entity.HasIndex(e => new { e.AccountNo, e.VoucherDate });
+            entity.HasIndex(e => new { e.SourceType, e.SourceRefNo });
+            entity.Property(e => e.SourceType).HasMaxLength(20);
+            entity.Property(e => e.SourceRefNo).HasMaxLength(50);
             entity.Property(e => e.ForeignDebit).HasPrecision(18, 2);
             entity.Property(e => e.ForeignCredit).HasPrecision(18, 2);
             entity.Property(e => e.LocalDebit).HasPrecision(18, 2);
             entity.Property(e => e.LocalCredit).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<AutoPostingRecord>(entity =>
+        {
+            entity.HasIndex(r => new { r.SourceType, r.SourceRefNo }).IsUnique();
+            entity.Property(r => r.SourceType).HasMaxLength(20);
+            entity.Property(r => r.SourceRefNo).HasMaxLength(50);
+            entity.Property(r => r.VoucherNo).HasMaxLength(50);
+            entity.Property(r => r.TotalAmount).HasPrecision(18, 2);
         });
     }
 }

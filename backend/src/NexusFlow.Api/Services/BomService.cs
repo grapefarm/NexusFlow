@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using NexusFlow.Api.Domain.Entities;
 using NexusFlow.Api.DTOs;
+using NexusFlow.Api.Infrastructure.Config;
 using NexusFlow.Api.Infrastructure.Data;
 
 namespace NexusFlow.Api.Services;
@@ -11,17 +13,21 @@ public class BomService
     private readonly IHttpContextAccessor? _httpContextAccessor;
     private readonly InventoryService _inventoryService;
     private readonly IDocumentNumberService _documentNumberService;
+    private readonly ILedgerPostingService _ledgerPostingService;
 
     public BomService(
         NexusFlowDbContext db,
         IHttpContextAccessor? httpContextAccessor = null,
         InventoryService? inventoryService = null,
-        IDocumentNumberService? documentNumberService = null)
+        IDocumentNumberService? documentNumberService = null,
+        ILedgerPostingService? ledgerPostingService = null)
     {
         _db = db;
         _httpContextAccessor = httpContextAccessor;
         _inventoryService = inventoryService ?? new InventoryService(db);
         _documentNumberService = documentNumberService ?? new DocumentNumberService(db);
+        _ledgerPostingService = ledgerPostingService
+            ?? new LedgerPostingService(db, _documentNumberService, Options.Create(new AutoPostingAccountingOptions()));
     }
 
     public async Task<List<BomItemDto>> GetFinishedItemsAsync()
@@ -140,6 +146,58 @@ public class BomService
             flattened,
             Math.Round(flattened.Sum(m => m.TotalCost), 2)
         );
+    }
+
+    public async Task<BomItemStandardCostDto?> GetItemStandardCostAsync(int itemId)
+    {
+        var items = await _db.BomItems.AsNoTracking().ToDictionaryAsync(i => i.Id);
+        if (!items.TryGetValue(itemId, out var item))
+            return null;
+
+        var components = await _db.BomComponents.AsNoTracking().ToListAsync();
+        var byParent = components.ToLookup(c => c.ParentItemId);
+        var (cost, isRolledUp) = ComputeStandardCost(itemId, items, byParent, new HashSet<int>());
+
+        return new BomItemStandardCostDto(
+            item.Id,
+            item.ItemCode,
+            item.ItemName,
+            item.ItemType,
+            item.Unit,
+            Math.Round(cost, 4, MidpointRounding.AwayFromZero),
+            item.UnitCost,
+            isRolledUp
+        );
+    }
+
+    private static (decimal Cost, bool IsRolledUp) ComputeStandardCost(
+        int itemId,
+        IReadOnlyDictionary<int, BomItem> items,
+        ILookup<int, BomComponent> componentsByParent,
+        HashSet<int> visiting)
+    {
+        if (!items.TryGetValue(itemId, out var item))
+            throw new KeyNotFoundException($"BomItem {itemId} not found.");
+
+        if (item.ItemType == "RawMaterial")
+            return (item.UnitCost, false);
+
+        var childLinks = componentsByParent[itemId].ToList();
+        if (childLinks.Count == 0)
+            return (item.UnitCost, false);
+
+        if (!visiting.Add(itemId))
+            throw new InvalidOperationException($"BOM cycle detected at item '{item.ItemCode}'.");
+
+        decimal total = 0m;
+        foreach (var (_, child, reqQtyPerUnit) in ExplodeSingleLevel(item, childLinks, items, 1m))
+        {
+            var (childCost, _) = ComputeStandardCost(child.Id, items, componentsByParent, visiting);
+            total += reqQtyPerUnit * childCost;
+        }
+
+        visiting.Remove(itemId);
+        return (total, true);
     }
 
     private static List<(BomComponent Link, BomItem Child, decimal RequiredQty)> ExplodeSingleLevel(
@@ -608,6 +666,8 @@ public class BomService
         }
 
         var actor = AuditSaveChangesInterceptor.ResolveActor(_httpContextAccessor);
+        var itemsMap = await _db.BomItems.AsNoTracking().ToDictionaryAsync(i => i.Id);
+        var componentsByParent = (await _db.BomComponents.AsNoTracking().ToListAsync()).ToLookup(c => c.ParentItemId);
         var strategy = _db.Database.CreateExecutionStrategy();
 
         try
@@ -617,6 +677,7 @@ public class BomService
                 await using var tx = await _db.Database.BeginTransactionAsync();
 
                 var issueRefNo = await _documentNumberService.NextAsync(DocumentDocType.MaterialIssue);
+                var costLines = new List<MaterialIssueCostLine>(pendingIssues.Count);
                 foreach (var req in pendingIssues)
                 {
                     await _inventoryService.PostAsync(
@@ -626,6 +687,10 @@ public class BomService
                         entity.Id,
                         issueRefNo,
                         actor);
+
+                    var childItem = itemsMap[req.ItemId];
+                    var (stdCost, _) = ComputeStandardCost(req.ItemId, itemsMap, componentsByParent, new HashSet<int>());
+                    costLines.Add(new MaterialIssueCostLine(childItem, req.RemainingQty, stdCost));
                 }
 
                 if (entity.Status == WorkOrderStatus.Released)
@@ -634,11 +699,21 @@ public class BomService
                     await _db.SaveChangesAsync();
                 }
 
+                await _ledgerPostingService.PostMaterialIssueAsync(entity, issueRefNo, costLines, actor);
+
                 await tx.CommitAsync();
                 return new WorkOrderActionResult(
                     ToWorkOrderDto(entity, entity.BomItem.ItemCode, entity.BomItem.ItemName, isFullyIssued: true),
                     200);
             });
+        }
+        catch (MissingStandardCostException ex)
+        {
+            return new WorkOrderActionResult(null, 409, "GL_COST_MISSING", ex.Message);
+        }
+        catch (LedgerPostingException ex)
+        {
+            return new WorkOrderActionResult(null, 409, ex.ErrorCode, ex.Message);
         }
         catch (DocumentNumberConflictException ex)
         {
@@ -689,6 +764,8 @@ public class BomService
         }
 
         var actor = AuditSaveChangesInterceptor.ResolveActor(_httpContextAccessor);
+        var itemsMap = await _db.BomItems.AsNoTracking().ToDictionaryAsync(i => i.Id);
+        var componentsByParent = (await _db.BomComponents.AsNoTracking().ToListAsync()).ToLookup(c => c.ParentItemId);
         var strategy = _db.Database.CreateExecutionStrategy();
 
         try
@@ -714,12 +791,24 @@ public class BomService
                 }
 
                 await _db.SaveChangesAsync();
+
+                var (fgStdCost, _) = ComputeStandardCost(entity.BomItemId, itemsMap, componentsByParent, new HashSet<int>());
+                await _ledgerPostingService.PostCompletionReceiptAsync(entity, receiptRefNo, qty, fgStdCost, actor);
+
                 await tx.CommitAsync();
 
                 return new WorkOrderActionResult(
                     ToWorkOrderDto(entity, entity.BomItem.ItemCode, entity.BomItem.ItemName),
                     200);
             });
+        }
+        catch (MissingStandardCostException ex)
+        {
+            return new WorkOrderActionResult(null, 409, "GL_COST_MISSING", ex.Message);
+        }
+        catch (LedgerPostingException ex)
+        {
+            return new WorkOrderActionResult(null, 409, ex.ErrorCode, ex.Message);
         }
         catch (DocumentNumberConflictException ex)
         {

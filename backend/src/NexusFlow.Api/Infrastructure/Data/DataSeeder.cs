@@ -19,9 +19,49 @@ public static class DataSeeder
         }
 
         await EnsureInventoryMenuAndPermissionsAsync(db);
+        await EnsureInventoryAccountsAsync(db);
         await EnsureOpeningInventoryAsync(db);
         await EnsurePhase2DemoWorkOrderAsync(db);
         await EnsureDocumentSequencesAlignedAsync(db);
+    }
+
+    private static async Task EnsureInventoryAccountsAsync(NexusFlowDbContext db)
+    {
+        var requiredAccounts = new (string AccountNo, string AccountName)[]
+        {
+            ("1401", "Raw Materials Inventory"),
+            ("1403", "Work in Process (WIP)"),
+            ("1404", "Semi-finished Goods Inventory"),
+            ("1405", "Finished Goods Inventory")
+        };
+
+        var existingNos = await db.LedgerAccounts
+            .AsNoTracking()
+            .Select(a => a.AccountNo)
+            .ToListAsync();
+
+        var existingSet = new HashSet<string>(existingNos, StringComparer.OrdinalIgnoreCase);
+        var added = false;
+        foreach (var (accountNo, accountName) in requiredAccounts)
+        {
+            if (existingSet.Contains(accountNo))
+                continue;
+
+            db.LedgerAccounts.Add(new LedgerAccount
+            {
+                AccountNo = accountNo,
+                AccountName = accountName,
+                Category = "Asset",
+                NormalSide = 1,
+                OpeningBalance = 0m
+            });
+            added = true;
+        }
+
+        if (added)
+        {
+            await db.SaveChangesAsync();
+        }
     }
 
     private static async Task SeedCoreDataAsync(NexusFlowDbContext db)

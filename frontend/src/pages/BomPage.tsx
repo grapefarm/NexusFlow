@@ -34,6 +34,7 @@ import { api } from '../services/api';
 import type {
   BomExplosionResponse,
   BomItem,
+  BomItemStandardCost,
   BomTreeNode,
   MrpShortageResponse,
   StockShortageDetail,
@@ -96,6 +97,7 @@ export const BomPage: React.FC = () => {
   const [selectedItemId, setSelectedItemId] = useState<number>(0);
   const [plannedQty, setPlannedQty] = useState<number>(120);
   const [explosion, setExplosion] = useState<BomExplosionResponse | null>(null);
+  const [standardCostInfo, setStandardCostInfo] = useState<BomItemStandardCost | null>(null);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [notes, setNotes] = useState(() => t('bom.defaultNotes'));
   const [error, setError] = useState('');
@@ -106,8 +108,12 @@ export const BomPage: React.FC = () => {
 
   const loadExplosion = useCallback(async (itemId: number, qty: number) => {
     if (!itemId) return;
-    const { data } = await api.get<BomExplosionResponse>(`/bom/explode/${itemId}?qty=${qty}`);
-    setExplosion(data);
+    const [expRes, costRes] = await Promise.all([
+      api.get<BomExplosionResponse>(`/bom/explode/${itemId}?qty=${qty}`),
+      api.get<BomItemStandardCost>(`/bom/items/${itemId}/standard-cost`),
+    ]);
+    setExplosion(expRes.data);
+    setStandardCostInfo(costRes.data);
   }, []);
 
   const loadWorkOrders = useCallback(async () => {
@@ -346,14 +352,26 @@ export const BomPage: React.FC = () => {
                   <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
                     {t('bom.flattenedPlan')}
                   </Typography>
-                  <Chip
-                    size="small"
-                    label={t('bom.estCost', {
-                      currency: BASE_CURRENCY,
-                      amount: formatCurrency(explosion.totalEstimatedCost, i18n.language, BASE_CURRENCY),
-                    })}
-                    sx={{ backgroundColor: '#ecfdf5', color: '#047857', fontWeight: 700 }}
-                  />
+                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                    {standardCostInfo && (
+                      <Chip
+                        size="small"
+                        label={t('bom.unitStdCost', {
+                          currency: BASE_CURRENCY,
+                          amount: formatCurrency(standardCostInfo.standardCost, i18n.language, BASE_CURRENCY),
+                        })}
+                        sx={{ backgroundColor: '#eff6ff', color: '#1d4ed8', fontWeight: 700 }}
+                      />
+                    )}
+                    <Chip
+                      size="small"
+                      label={t('bom.estCost', {
+                        currency: BASE_CURRENCY,
+                        amount: formatCurrency(explosion.totalEstimatedCost, i18n.language, BASE_CURRENCY),
+                      })}
+                      sx={{ backgroundColor: '#ecfdf5', color: '#047857', fontWeight: 700 }}
+                    />
+                  </Stack>
                 </Stack>
                 <Table size="small">
                   <TableHead>

@@ -25,6 +25,21 @@ public class BomController : ControllerBase
         return Ok(items);
     }
 
+    [HttpGet("items/{id:int}/standard-cost")]
+    public async Task<ActionResult<BomItemStandardCostDto>> GetItemStandardCost(int id)
+    {
+        try
+        {
+            var result = await _bomService.GetItemStandardCostAsync(id);
+            if (result is null) return NotFound();
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { code = "BOM_CYCLE_DETECTED", message = ex.Message });
+        }
+    }
+
     [HttpGet("explode/{itemId:int}")]
     public async Task<ActionResult<BomExplosionResponse>> ExplodeBom(int itemId, [FromQuery] decimal qty = 100)
     {

@@ -131,6 +131,8 @@ Web UI: `http://localhost:8080` · API: `http://localhost:5088`
 
 ## Known Limitations / Roadmap
 
+- **Standard Costing & Variances**: Auto-posted General Ledger vouchers (`ISS` / `RCV`) value inventory movements using a unified BOM-rolled-up standard cost (`RawMaterial` from `UnitCost`; `SubAssembly` / `Finished` rolled up recursively via BOM). Material price/usage variances and 2-decimal rounding residuals on WIP are not yet posted to variance accounts.
+- **Opening Inventory vs. GL Reconciliation**: Seeded opening inventory balances (`OPENING-202612`) are recorded in the inventory sub-ledger only and are not auto-posted to the General Ledger, so opening GL inventory accounts start at zero.
 - **BOM Snapshot on Work Order Release**: Material issue calculates L1 requirements from the current BOM definition at issue time rather than snapshotting BOM lines on work-order release (a production ERP should persist work-order-specific BOM snapshots).
 - **MRP Simulation Scope**: Batch MRP shortage calculation (`POST /api/mrp/shortage`) nets against current on-hand inventory only — it does not include open Purchase Orders / in-transit stock, lead-time offsetting, or safety stock thresholds.
 - **Dynamic Nested Menu Tree**: Current navigation renders a flat role-filtered menu list (`MenuItem` items); hierarchical parent/child menu nesting is planned.
