@@ -100,8 +100,18 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<NexusFlowDbContext>();
-    await DatabaseInitializer.EnsureSchemaAsync(db);
-    await DataSeeder.SeedAsync(db);
+    var allowRecreateSqlite = app.Environment.IsDevelopment()
+        || app.Configuration.GetValue<bool>("Database:RecreateSqliteOnSchemaMismatch");
+    try
+    {
+        await DatabaseInitializer.EnsureSchemaAsync(db, allowRecreateSqlite, app.Logger);
+        await DataSeeder.SeedAsync(db);
+    }
+    catch (InvalidOperationException)
+    {
+        Environment.ExitCode = 1;
+        return;
+    }
 }
 
 if (app.Environment.IsDevelopment())

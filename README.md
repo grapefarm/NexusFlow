@@ -47,7 +47,7 @@ flowchart LR
 5. **Trilingual Internationalization (`en` / `zh-TW` / `ja`)**
    - Powered by `react-i18next` with browser language auto-detection (fallback `en`), `localStorage` persistence, `<html lang>` synchronization, and dynamic MUI component localization (`enUS` / `zhTW` / `jaJP`).
    - Locale-aware number, currency (`BASE_CURRENCY = 'USD'` for BOM costing without false FX conversion; per-row currency codes for Ledger), and local-timezone date/time formatting (`Intl.NumberFormat` / `Intl.DateTimeFormat`).
-   - Backend API returns stable machine-readable error codes (e.g., `WORK_ORDER_COMPLETED`, `ADMIN_RBAC_REQUIRED`) for frontend translation, and `Accept-Language`-aware trilingual Excel export headers.
+   - Backend API returns stable machine-readable error codes (e.g., `WO_INVALID_TRANSITION`, `ADMIN_RBAC_REQUIRED`) for frontend translation, and `Accept-Language`-aware trilingual Excel export headers.
    - *Design Note*: Seeded master data and persisted audit log summaries are intentionally kept in English for consistent cross-locale auditing.
 
 ---

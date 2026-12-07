@@ -158,7 +158,6 @@
   "errors": {
     "INVALID_CREDENTIALS": "ユーザー名またはパスワードが正しくありません。下のデモアカウントをご利用ください。",
     "UNAUTHORIZED": "認証が必要です。再度ログインしてください。",
-    "WORK_ORDER_COMPLETED": "完了済みの製造指図はステータスを進められません。",
     "WO_INVALID_TRANSITION": "現在のステータスからはこの状態遷移を実行できません。",
     "ADMIN_RBAC_REQUIRED": "ADMINロールからRBAC_ADMIN権限を削除することはできません。",
     "UNKNOWN": "予期しないエラーが発生しました。もう一度お試しください。"
