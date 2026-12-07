@@ -48,6 +48,25 @@ public static class InventoryTxnType
     public const string Adjust = "Adjust";
 }
 
+public static class DocumentDocType
+{
+    public const string WorkOrder = "WO";
+    public const string MaterialIssue = "ISS";
+    public const string FgReceipt = "RCV";
+    public const string JournalVoucher = "JV";
+}
+
+public class DocumentSequence
+{
+    public int Id { get; set; }
+    public string DocType { get; set; } = string.Empty;
+    public string Period { get; set; } = string.Empty; // yyyyMM in company local timezone
+    public string Prefix { get; set; } = string.Empty;
+    public int NextValue { get; set; } = 1;
+    public int Version { get; set; } = 1;
+    public DateTime UpdatedAt { get; set; }
+}
+
 public class WorkOrder : IAuditableEntity
 {
     public int Id { get; set; }

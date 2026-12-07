@@ -31,6 +31,7 @@ builder.Services.AddDbContext<NexusFlowDbContext>((sp, options) =>
     options.AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>());
 });
 
+builder.Services.AddScoped<IDocumentNumberService, DocumentNumberService>();
 builder.Services.AddScoped<BomService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<LedgerService>();

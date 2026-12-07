@@ -192,7 +192,8 @@ public class NexusFlowCoreTests
         createRes.EnsureSuccessStatusCode();
         var created = await createRes.Content.ReadFromJsonAsync<WorkOrderDto>();
         Assert.NotNull(created);
-        Assert.Equal($"WO-{DateTime.UtcNow:yyyyMM}-{created!.Id:D4}", created.OrderNo);
+        var taipeiPeriod = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei")).ToString("yyyyMM");
+        Assert.StartsWith($"WO-{taipeiPeriod}-", created!.OrderNo);
         Assert.Equal("Planned", created.Status);
 
         // Invalid: Planned -> Close
@@ -1084,5 +1085,167 @@ public class NexusFlowCoreTests
         var amp = res.Response!.Items.Single(i => i.ItemCode == "NX-MOD-AMP");
         Assert.Equal(96.2m, amp.Shortage);
         Assert.Single(res.Response.Items, i => i.ItemCode == "CAP-470UF");
+    }
+
+    [Fact]
+    public async Task DocumentNumberService_Sequential_CrossMonthReset_AndCompanyTimezoneBoundary()
+    {
+        var (db, conn) = await CreateEmptySqliteDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var svc = new DocumentNumberService(db);
+
+        // Sequential in 2026-12 (Taipei)
+        Assert.Equal("WO-202612-0001", await svc.NextAsync(DocumentDocType.WorkOrder, new DateTime(2026, 12, 15, 10, 0, 0, DateTimeKind.Utc)));
+        Assert.Equal("WO-202612-0002", await svc.NextAsync(DocumentDocType.WorkOrder, new DateTime(2026, 12, 15, 11, 0, 0, DateTimeKind.Utc)));
+
+        // UTC 2026-12-31T16:30:00Z is 2027-01-01 00:30:00 in Asia/Taipei -> must allocate 202701-0001
+        Assert.Equal("WO-202701-0001", await svc.NextAsync(DocumentDocType.WorkOrder, new DateTime(2026, 12, 31, 16, 30, 0, DateTimeKind.Utc)));
+        Assert.Equal("WO-202701-0002", await svc.NextAsync(DocumentDocType.WorkOrder, new DateTime(2027, 1, 2, 0, 0, 0, DateTimeKind.Utc)));
+
+        // ISS & RCV independent sequences
+        Assert.Equal("ISS-202701-0001", await svc.NextAsync(DocumentDocType.MaterialIssue, new DateTime(2026, 12, 31, 16, 30, 0, DateTimeKind.Utc)));
+        Assert.Equal("RCV-202701-0001", await svc.NextAsync(DocumentDocType.FgReceipt, new DateTime(2026, 12, 31, 16, 30, 0, DateTimeKind.Utc)));
+    }
+
+    [Fact]
+    public async Task DocumentNumberService_RollbackDoesNotSkipNumber_OnSqlite()
+    {
+        var (db, conn) = await CreateEmptySqliteDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var svc = new DocumentNumberService(db);
+
+        await using (var tx = await db.Database.BeginTransactionAsync())
+        {
+            var rolledBackNo = await svc.NextAsync(DocumentDocType.WorkOrder, new DateTime(2026, 12, 5, 0, 0, 0, DateTimeKind.Utc));
+            Assert.Equal("WO-202612-0001", rolledBackNo);
+            await tx.RollbackAsync();
+        }
+
+        var nextNo = await svc.NextAsync(DocumentDocType.WorkOrder, new DateTime(2026, 12, 5, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal("WO-202612-0001", nextNo);
+    }
+
+    [Fact]
+    public async Task DocumentNumberService_RetryExhausted_Returns409DocNumberConflict()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var faultDocSvc = new DocumentNumberService(
+            db,
+            sqliteSaveFaultHook: () => throw new DbUpdateConcurrencyException("Simulated deterministic concurrency conflict"));
+
+        var speaker = await db.BomItems.FirstAsync(i => i.ItemCode == "NX-SPK-PRO");
+        var bomSvc = new BomService(db, new HttpContextAccessor(), documentNumberService: faultDocSvc);
+
+        await Assert.ThrowsAsync<DocumentNumberConflictException>(() =>
+            bomSvc.CreateWorkOrderAsync(new CreateWorkOrderRequest(speaker.Id, 10m, DateTime.UtcNow.Date, "Conflict test")));
+
+        var demoWo = await db.WorkOrders.FirstAsync(w => w.OrderNo == "WO-202612-0004");
+        var issueRes = await bomSvc.IssueWorkOrderAsync(demoWo.Id);
+        Assert.Equal(409, issueRes.StatusCode);
+        Assert.Equal("DOC_NUMBER_CONFLICT", issueRes.ErrorCode);
+    }
+
+    [Fact]
+    public async Task DocumentNumberService_SeedAlignment_AndIssueAndReceiptRefNos()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var svc = new DocumentNumberService(db);
+        var bomSvc = new BomService(db, new HttpContextAccessor(), documentNumberService: svc);
+
+        // Seed already has WO-202612-0003 and WO-202612-0004 -> next 2026-12 WO must be 0005
+        var next202612 = await svc.NextAsync(DocumentDocType.WorkOrder, new DateTime(2026, 12, 10, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal("WO-202612-0005", next202612);
+
+        // Issue WO-202612-0004: all 3 L1 Issue transactions share the same ISS-yyyyMM-0001 RefNo
+        var demoWo = await db.WorkOrders.FirstAsync(w => w.OrderNo == "WO-202612-0004");
+        var issueRes = await bomSvc.IssueWorkOrderAsync(demoWo.Id);
+        Assert.Equal(200, issueRes.StatusCode);
+
+        var issueTxns = await db.InventoryTransactions
+            .Where(t => t.WorkOrderId == demoWo.Id && t.TxnType == InventoryTxnType.Issue)
+            .ToListAsync();
+        Assert.Equal(3, issueTxns.Count);
+        var sharedIssueRef = issueTxns[0].RefNo;
+        Assert.Matches(@"^ISS-\d{6}-0001$", sharedIssueRef);
+        Assert.All(issueTxns, t => Assert.Equal(sharedIssueRef, t.RefNo));
+
+        // Two partial completions get sequential RCV-yyyyMM-0001 and RCV-yyyyMM-0002
+        Assert.Equal(200, (await bomSvc.CompleteWorkOrderAsync(demoWo.Id, 12m)).StatusCode);
+        Assert.Equal(200, (await bomSvc.CompleteWorkOrderAsync(demoWo.Id, 8m)).StatusCode);
+
+        var rcvRefs = await db.InventoryTransactions
+            .Where(t => t.WorkOrderId == demoWo.Id && t.TxnType == InventoryTxnType.FgReceipt)
+            .OrderBy(t => t.Id)
+            .Select(t => t.RefNo)
+            .ToListAsync();
+        Assert.Equal(2, rcvRefs.Count);
+        Assert.Matches(@"^RCV-\d{6}-0001$", rcvRefs[0]);
+        Assert.Matches(@"^RCV-\d{6}-0002$", rcvRefs[1]);
+    }
+
+    [SkippableFact]
+    public async Task DocumentNumberService_PostgreSql_Optional_RollbackNoGap_And20ConcurrentCreates()
+    {
+        var pgConn = Environment.GetEnvironmentVariable("NEXUSFLOW_PG_TEST_CONNECTION");
+        Skip.If(string.IsNullOrWhiteSpace(pgConn), "NEXUSFLOW_PG_TEST_CONNECTION is not set.");
+
+        var options = new DbContextOptionsBuilder<NexusFlowDbContext>()
+            .UseNpgsql(pgConn)
+            .AddInterceptors(new AuditSaveChangesInterceptor(new HttpContextAccessor()))
+            .Options;
+
+        int speakerId;
+        await using (var setupDb = new NexusFlowDbContext(options))
+        {
+            await DatabaseInitializer.EnsureSchemaAsync(setupDb);
+            await DataSeeder.SeedAsync(setupDb);
+            speakerId = (await setupDb.BomItems.FirstAsync(i => i.ItemCode == "NX-SPK-PRO")).Id;
+
+            // Rollback inside transaction must not skip number
+            var docSvc = new DocumentNumberService(setupDb);
+            var testDate = new DateTime(2028, 5, 10, 0, 0, 0, DateTimeKind.Utc);
+            await using (var tx = await setupDb.Database.BeginTransactionAsync())
+            {
+                var rolledBackNo = await docSvc.NextAsync(DocumentDocType.WorkOrder, testDate);
+                Assert.Equal("WO-202805-0001", rolledBackNo);
+                await tx.RollbackAsync();
+            }
+
+            var actualNo = await docSvc.NextAsync(DocumentDocType.WorkOrder, testDate);
+            Assert.Equal("WO-202805-0001", actualNo);
+        }
+
+        // 20 concurrent work order creations across 20 independent DbContexts
+        int beforeMaxSeq;
+        await using (var checkDb = new NexusFlowDbContext(options))
+        {
+            var period = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei")).ToString("yyyyMM");
+            var seqRow = await checkDb.DocumentSequences.FirstOrDefaultAsync(s => s.DocType == DocumentDocType.WorkOrder && s.Period == period);
+            beforeMaxSeq = seqRow?.NextValue ?? 1;
+        }
+
+        var tasks = Enumerable.Range(0, 20).Select(async idx =>
+        {
+            await using var db = new NexusFlowDbContext(options);
+            var bomSvc = new BomService(db, new HttpContextAccessor(), documentNumberService: new DocumentNumberService(db));
+            return await bomSvc.CreateWorkOrderAsync(new CreateWorkOrderRequest(speakerId, 5m, DateTime.UtcNow.Date, $"PG Concurrent {idx}"));
+        });
+
+        var createdOrders = await Task.WhenAll(tasks);
+        var orderNos = createdOrders.Select(o => o.OrderNo).ToList();
+        Assert.Equal(20, orderNos.Distinct().Count());
+
+        var seqNums = orderNos.Select(n => int.Parse(n.Split('-')[2])).OrderBy(n => n).ToList();
+        Assert.Equal(Enumerable.Range(beforeMaxSeq, 20).ToList(), seqNums);
     }
 }

@@ -9,23 +9,6 @@ public class NexusFlowDbContext : DbContext
     {
     }
 
-    public bool IsAuditSuspended { get; private set; }
-
-    /// <summary>
-    /// Temporarily suspends automatic AuditSaveChangesInterceptor logging for multi-step internal writes.
-    /// </summary>
-    public IDisposable SuspendAudit()
-    {
-        var previous = IsAuditSuspended;
-        IsAuditSuspended = true;
-        return new AuditSuspensionScope(this, previous);
-    }
-
-    private sealed class AuditSuspensionScope(NexusFlowDbContext db, bool previous) : IDisposable
-    {
-        public void Dispose() => db.IsAuditSuspended = previous;
-    }
-
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
@@ -35,6 +18,7 @@ public class NexusFlowDbContext : DbContext
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
     public DbSet<InventoryBalance> InventoryBalances => Set<InventoryBalance>();
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
+    public DbSet<DocumentSequence> DocumentSequences => Set<DocumentSequence>();
     public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -123,6 +107,15 @@ public class NexusFlowDbContext : DbContext
                   .OnDelete(DeleteBehavior.Restrict);
             entity.Property(t => t.Qty).HasPrecision(18, 4);
             entity.Property(t => t.BalanceAfter).HasPrecision(18, 4);
+        });
+
+        modelBuilder.Entity<DocumentSequence>(entity =>
+        {
+            entity.HasIndex(d => new { d.DocType, d.Period }).IsUnique();
+            entity.Property(d => d.DocType).HasMaxLength(20);
+            entity.Property(d => d.Period).HasMaxLength(6);
+            entity.Property(d => d.Prefix).HasMaxLength(20);
+            entity.Property(d => d.Version).IsConcurrencyToken();
         });
 
         modelBuilder.Entity<LedgerAccount>(entity =>

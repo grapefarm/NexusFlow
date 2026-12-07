@@ -11,7 +11,7 @@ namespace NexusFlow.Api.Infrastructure.Data;
 public static class DatabaseInitializer
 {
     // Bump this constant whenever the SQLite schema changes in a new phase.
-    public const int SqliteSchemaVersion = 2;
+    public const int SqliteSchemaVersion = 3;
 
     public static async Task EnsureSchemaAsync(
         NexusFlowDbContext db,

@@ -85,29 +85,9 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
            ?? accessor?.HttpContext?.User?.Identity?.Name
            ?? "system";
 
-    public static AuditLog CreateManualAddedLog(
-        string actor,
-        string entityName,
-        string entityKey,
-        Dictionary<string, object?> newValues)
-    {
-        return new AuditLog
-        {
-            TimestampUtc = DateTime.UtcNow,
-            ActorUsername = actor,
-            Action = "Added",
-            EntityName = entityName,
-            EntityKey = entityKey,
-            OldValuesJson = null,
-            NewValuesJson = JsonSerializer.Serialize(newValues, JsonOptions),
-            Summary = $"{actor} added {entityName} ({entityKey})"
-        };
-    }
-
     private void AppendAuditLogs(DbContext? context)
     {
         if (context is null) return;
-        if (context is NexusFlowDbContext nexusDb && nexusDb.IsAuditSuspended) return;
 
         var actor = ResolveActor(_httpContextAccessor);
 

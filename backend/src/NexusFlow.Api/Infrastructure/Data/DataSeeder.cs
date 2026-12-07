@@ -21,6 +21,7 @@ public static class DataSeeder
         await EnsureInventoryMenuAndPermissionsAsync(db);
         await EnsureOpeningInventoryAsync(db);
         await EnsurePhase2DemoWorkOrderAsync(db);
+        await EnsureDocumentSequencesAlignedAsync(db);
     }
 
     private static async Task SeedCoreDataAsync(NexusFlowDbContext db)
@@ -269,5 +270,72 @@ public static class DataSeeder
             Notes = "Small batch ready for issue & completion demo"
         });
         await db.SaveChangesAsync();
+    }
+
+    private static async Task EnsureDocumentSequencesAlignedAsync(NexusFlowDbContext db)
+    {
+        var maxByKey = new Dictionary<(string DocType, string Period), int>();
+
+        void RecordDocNo(string docType, string docNo)
+        {
+            var parts = docNo.Split('-');
+            if (parts.Length == 3 && parts[1].Length == 6 && int.TryParse(parts[2], out var num))
+            {
+                var key = (docType, parts[1]);
+                if (!maxByKey.TryGetValue(key, out var prev) || num > prev)
+                    maxByKey[key] = num;
+            }
+        }
+
+        var orderNos = await db.WorkOrders.AsNoTracking().Select(w => w.OrderNo).ToListAsync();
+        foreach (var no in orderNos) RecordDocNo(DocumentDocType.WorkOrder, no);
+
+        var refNos = await db.InventoryTransactions
+            .AsNoTracking()
+            .Where(t => t.TxnType == InventoryTxnType.Issue || t.TxnType == InventoryTxnType.FgReceipt)
+            .Select(t => new { t.TxnType, t.RefNo })
+            .ToListAsync();
+        foreach (var r in refNos)
+        {
+            var dt = r.TxnType == InventoryTxnType.Issue ? DocumentDocType.MaterialIssue : DocumentDocType.FgReceipt;
+            RecordDocNo(dt, r.RefNo);
+        }
+
+        if (maxByKey.Count == 0) return;
+
+        var existing = await db.DocumentSequences.ToListAsync();
+        var now = DateTime.UtcNow;
+        var changed = false;
+
+        foreach (var ((docType, period), maxSeq) in maxByKey)
+        {
+            var requiredNext = maxSeq + 1;
+            var seq = existing.FirstOrDefault(s => s.DocType == docType && s.Period == period);
+            if (seq is null)
+            {
+                db.DocumentSequences.Add(new DocumentSequence
+                {
+                    DocType = docType,
+                    Period = period,
+                    Prefix = docType,
+                    NextValue = requiredNext,
+                    Version = 1,
+                    UpdatedAt = now
+                });
+                changed = true;
+            }
+            else if (seq.NextValue < requiredNext)
+            {
+                seq.NextValue = requiredNext;
+                seq.Version += 1;
+                seq.UpdatedAt = now;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync();
+        }
     }
 }

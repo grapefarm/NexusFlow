@@ -10,15 +10,18 @@ public class BomService
     private readonly NexusFlowDbContext _db;
     private readonly IHttpContextAccessor? _httpContextAccessor;
     private readonly InventoryService _inventoryService;
+    private readonly IDocumentNumberService _documentNumberService;
 
     public BomService(
         NexusFlowDbContext db,
         IHttpContextAccessor? httpContextAccessor = null,
-        InventoryService? inventoryService = null)
+        InventoryService? inventoryService = null,
+        IDocumentNumberService? documentNumberService = null)
     {
         _db = db;
         _httpContextAccessor = httpContextAccessor;
         _inventoryService = inventoryService ?? new InventoryService(db);
+        _documentNumberService = documentNumberService ?? new DocumentNumberService(db);
     }
 
     public async Task<List<BomItemDto>> GetFinishedItemsAsync()
@@ -480,47 +483,28 @@ public class BomService
         var item = await _db.BomItems.FindAsync(req.BomItemId)
             ?? throw new InvalidOperationException("Selected BOM item does not exist.");
 
-        await using var tx = await _db.Database.BeginTransactionAsync();
-
-        // Suspend automatic auditing during the two-step OrderNo assignment so no temporary placeholder
-        // leaks into AuditLogs, then record a single clean Added audit entry with the final OrderNo.
-        var entity = new WorkOrder
+        var strategy = _db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            OrderNo = $"TMP-{Guid.NewGuid():N}"[..20],
-            BomItemId = req.BomItemId,
-            PlannedQty = req.PlannedQty,
-            Status = "Planned",
-            PlannedDate = DateTime.SpecifyKind(req.PlannedDate.Date, DateTimeKind.Utc),
-            Notes = req.Notes.Trim()
-        };
+            await using var tx = await _db.Database.BeginTransactionAsync();
 
-        using (_db.SuspendAudit())
-        {
+            var orderNo = await _documentNumberService.NextAsync(DocumentDocType.WorkOrder);
+            var entity = new WorkOrder
+            {
+                OrderNo = orderNo,
+                BomItemId = req.BomItemId,
+                PlannedQty = req.PlannedQty,
+                Status = WorkOrderStatus.Planned,
+                PlannedDate = DateTime.SpecifyKind(req.PlannedDate.Date, DateTimeKind.Utc),
+                Notes = req.Notes.Trim()
+            };
+
             _db.WorkOrders.Add(entity);
             await _db.SaveChangesAsync();
+            await tx.CommitAsync();
 
-            entity.OrderNo = $"WO-{DateTime.UtcNow:yyyyMM}-{entity.Id:D4}";
-            await _db.SaveChangesAsync();
-        }
-
-        var actor = AuditSaveChangesInterceptor.ResolveActor(_httpContextAccessor);
-        _db.AuditLogs.Add(AuditSaveChangesInterceptor.CreateManualAddedLog(
-            actor,
-            nameof(WorkOrder),
-            $"Id={entity.Id}",
-            new Dictionary<string, object?>
-            {
-                [nameof(WorkOrder.OrderNo)] = entity.OrderNo,
-                [nameof(WorkOrder.BomItemId)] = entity.BomItemId,
-                [nameof(WorkOrder.PlannedQty)] = entity.PlannedQty,
-                [nameof(WorkOrder.Status)] = entity.Status,
-                [nameof(WorkOrder.PlannedDate)] = entity.PlannedDate,
-                [nameof(WorkOrder.Notes)] = entity.Notes
-            }));
-        await _db.SaveChangesAsync();
-        await tx.CommitAsync();
-
-        return ToWorkOrderDto(entity, item.ItemCode, item.ItemName);
+            return ToWorkOrderDto(entity, item.ItemCode, item.ItemName);
+        });
     }
 
     public async Task<(WorkOrderDto? WorkOrder, bool IsInvalidTransition, string? ErrorMessage)> TransitionWorkOrderStatusAsync(
@@ -632,6 +616,7 @@ public class BomService
             {
                 await using var tx = await _db.Database.BeginTransactionAsync();
 
+                var issueRefNo = await _documentNumberService.NextAsync(DocumentDocType.MaterialIssue);
                 foreach (var req in pendingIssues)
                 {
                     await _inventoryService.PostAsync(
@@ -639,7 +624,7 @@ public class BomService
                         InventoryTxnType.Issue,
                         -req.RemainingQty,
                         entity.Id,
-                        entity.OrderNo,
+                        issueRefNo,
                         actor);
                 }
 
@@ -654,6 +639,10 @@ public class BomService
                     ToWorkOrderDto(entity, entity.BomItem.ItemCode, entity.BomItem.ItemName, isFullyIssued: true),
                     200);
             });
+        }
+        catch (DocumentNumberConflictException ex)
+        {
+            return new WorkOrderActionResult(null, 409, "DOC_NUMBER_CONFLICT", ex.Message);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -708,12 +697,13 @@ public class BomService
             {
                 await using var tx = await _db.Database.BeginTransactionAsync();
 
+                var receiptRefNo = await _documentNumberService.NextAsync(DocumentDocType.FgReceipt);
                 await _inventoryService.PostAsync(
                     entity.BomItemId,
                     InventoryTxnType.FgReceipt,
                     qty,
                     entity.Id,
-                    entity.OrderNo,
+                    receiptRefNo,
                     actor);
 
                 entity.CompletedQty += qty;
@@ -730,6 +720,10 @@ public class BomService
                     ToWorkOrderDto(entity, entity.BomItem.ItemCode, entity.BomItem.ItemName),
                     200);
             });
+        }
+        catch (DocumentNumberConflictException ex)
+        {
+            return new WorkOrderActionResult(null, 409, "DOC_NUMBER_CONFLICT", ex.Message);
         }
         catch (DbUpdateConcurrencyException)
         {

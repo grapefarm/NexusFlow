@@ -42,8 +42,15 @@ public class BomController : ControllerBase
     [HttpPost("work-orders")]
     public async Task<ActionResult<WorkOrderDto>> CreateWorkOrder([FromBody] CreateWorkOrderRequest req)
     {
-        var created = await _bomService.CreateWorkOrderAsync(req);
-        return Ok(created);
+        try
+        {
+            var created = await _bomService.CreateWorkOrderAsync(req);
+            return Ok(created);
+        }
+        catch (DocumentNumberConflictException ex)
+        {
+            return Conflict(new { code = "DOC_NUMBER_CONFLICT", message = ex.Message });
+        }
     }
 
     [HttpPatch("work-orders/{id:int}/release")]

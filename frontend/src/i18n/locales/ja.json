@@ -173,6 +173,7 @@
     "INV_INSUFFICIENT_STOCK": "在庫不足のため払出できません：",
     "INV_INSUFFICIENT_STOCK_ITEM": "{{itemCode}}（不足 {{short}}、必要 {{required}}、在庫 {{onHand}}）",
     "INV_CONCURRENCY_CONFLICT": "他の処理によって在庫が更新されました。画面を再読み込みしてやり直してください。",
+    "DOC_NUMBER_CONFLICT": "伝票番号の採番で競合が発生しました。もう一度お試しください。",
     "MRP_INVALID_SELECTION": "有効な製造指図（計画済・発行済・製造中）を 1〜50 件選択してください。",
     "BOM_CYCLE_DETECTED": "BOM構成に循環参照が検出されたため、MRP計算を中止しました。",
     "ADMIN_RBAC_REQUIRED": "ADMINロールからRBAC_ADMIN権限を削除することはできません。",

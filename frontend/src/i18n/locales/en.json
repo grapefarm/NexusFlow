@@ -173,6 +173,7 @@
     "INV_INSUFFICIENT_STOCK": "Insufficient stock to issue materials:",
     "INV_INSUFFICIENT_STOCK_ITEM": "{{itemCode}} (short {{short}}, need {{required}}, on hand {{onHand}})",
     "INV_CONCURRENCY_CONFLICT": "Inventory was updated by another user. Please refresh and try again.",
+    "DOC_NUMBER_CONFLICT": "Document number allocation conflicted under concurrency. Please retry.",
     "MRP_INVALID_SELECTION": "Please select between 1 and 50 active work orders (Planned, Released, or In Progress).",
     "BOM_CYCLE_DETECTED": "Cycle detected in BOM structure; MRP calculation aborted.",
     "ADMIN_RBAC_REQUIRED": "ADMIN role must retain RBAC_ADMIN permission.",

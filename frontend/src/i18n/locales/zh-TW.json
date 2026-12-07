@@ -173,6 +173,7 @@
     "INV_INSUFFICIENT_STOCK": "庫存不足，無法發料：",
     "INV_INSUFFICIENT_STOCK_ITEM": "{{itemCode}}（缺 {{short}}，需 {{required}}，現有 {{onHand}}）",
     "INV_CONCURRENCY_CONFLICT": "庫存已被其他作業同時異動，請重新整理後再試。",
+    "DOC_NUMBER_CONFLICT": "單據取號發生併發衝突，請重試。",
     "MRP_INVALID_SELECTION": "請勾選 1 至 50 張進行中工單（已排程、已發放或生產中）。",
     "BOM_CYCLE_DETECTED": "BOM 結構偵測到循環參照，無法執行 MRP 計算。",
     "ADMIN_RBAC_REQUIRED": "ADMIN 角色必須保留 RBAC_ADMIN 權限。",

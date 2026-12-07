@@ -49,6 +49,11 @@ flowchart LR
    - Material issue (`POST /api/bom/work-orders/{id}/issue`) deducts L1 BOM components inside a single transaction (rejecting shortages with `409 INV_INSUFFICIENT_STOCK` and concurrency conflicts with `409 INV_CONCURRENCY_CONFLICT`), and partial/full FG receipt (`POST /api/bom/work-orders/{id}/complete`) increments finished-goods stock and auto-completes the order.
    - Dedicated **Inventory Inquiry** view with per-item transaction history drawer.
 
+4. **Document Numbering Design (`DocumentSequences`)**
+   - `IDocumentNumberService.NextAsync` allocates `WO-yyyyMM-NNNN`, `ISS-yyyyMM-NNNN`, and `RCV-yyyyMM-NNNN` **inside the same transaction** as the domain write (`WorkOrder` / `InventoryTransaction`), so failed or rolled-back transactions never skip numbers (cancelled/voided documents retain their assigned numbers without reuse).
+   - Period (`yyyyMM`) is computed in `Company:TimeZone` (default `Asia/Taipei`) rather than raw UTC, preventing early-morning month-boundary drift.
+   - **Concurrency Strategy**: PostgreSQL uses a single atomic `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` on EF's active transaction; SQLite retries only the sequence allocation step up to 3 times on optimistic concurrency conflicts (returning `409 DOC_NUMBER_CONFLICT` if exhausted). Unique indexes on document number columns remain as a final safety net.
+
 3. **High-Density General Ledger & Native Excel Export**
    - Opening balance calculation, running balance with `DR`/`CR` indicators, optional multi-currency columns, and sticky table columns.
    - Non-modal bottom voucher inspector drawer with keyboard navigation (`←` / `→` / `Esc`).
@@ -128,7 +133,6 @@ Web UI: `http://localhost:8080` · API: `http://localhost:5088`
 
 - **BOM Snapshot on Work Order Release**: Material issue calculates L1 requirements from the current BOM definition at issue time rather than snapshotting BOM lines on work-order release (a production ERP should persist work-order-specific BOM snapshots).
 - **MRP Simulation Scope**: Batch MRP shortage calculation (`POST /api/mrp/shortage`) nets against current on-hand inventory only — it does not include open Purchase Orders / in-transit stock, lead-time offsetting, or safety stock thresholds.
-- **Document Numbering Sequence Table (`DocumentSequences`)**: Work order creation currently uses a DB identity two-step assignment (`WO-{yyyyMM}-{Id:D4}`) inside a transaction with `SuspendAudit()` for SQLite/PostgreSQL compatibility; a production ERP deployment should migrate to a dedicated `DocumentSequences` table (e.g., PostgreSQL `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`) for monthly sequence resets without two-step writes.
 - **Dynamic Nested Menu Tree**: Current navigation renders a flat role-filtered menu list (`MenuItem` items); hierarchical parent/child menu nesting is planned.
 - **Draggable Dashboard Widgets**: Quick-launch shortcuts can be added/removed per user, while drag-and-drop card reordering on the Dashboard is not yet implemented.
 - **Frontend Dependency Audit (`npm audit`)**: `react-router-dom` has been upgraded to `7.18.7`, resolving all High-severity router advisories. Remaining `npm audit` advisories (`esbuild <= 0.24.2` moderate / `vite <= 6.4.3` high) affect only the local Vite development server (`vite` 5.x) and do not impact the production `dist/` bundle.
