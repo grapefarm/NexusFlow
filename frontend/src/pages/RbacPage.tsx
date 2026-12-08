@@ -100,7 +100,7 @@ export const RbacPage: React.FC = () => {
                           />
                         }
                         label={
-                          <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                          <Typography variant="caption" sx={{ fontWeight: 500 }}>
                             {t(`menus.${m.code}`, { defaultValue: m.title })}
                           </Typography>
                         }

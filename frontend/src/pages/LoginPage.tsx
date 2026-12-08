@@ -146,7 +146,7 @@ export const LoginPage: React.FC = () => {
                   doLogin(acc.username, 'Demo@1234');
                 }}
                 sx={{
-                  fontWeight: 600,
+                  fontWeight: 500,
                   borderColor: acc.color,
                   color: acc.color,
                 }}

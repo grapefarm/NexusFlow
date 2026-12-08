@@ -138,6 +138,21 @@ export const createNexusTheme = ({ density, locale }: CreateNexusThemeParams) =>
           lineHeight: `${tokens.typography.scale.subtitle1.lineHeight}px`,
           fontWeight: tokens.typography.scale.subtitle1.weight,
         },
+        h4: {
+          fontSize: 15,
+          lineHeight: '22px',
+          fontWeight: 500,
+        },
+        h5: {
+          fontSize: 14,
+          lineHeight: '20px',
+          fontWeight: 500,
+        },
+        h6: {
+          fontSize: 13,
+          lineHeight: '18px',
+          fontWeight: 500,
+        },
         body1: {
           fontSize: tokens.typography.scale.body1.size,
           lineHeight: `${isJa ? tokens.typography.scale.body1.lineHeightJa : tokens.typography.scale.body1.lineHeight}px`,
@@ -158,9 +173,7 @@ export const createNexusTheme = ({ density, locale }: CreateNexusThemeParams) =>
           textTransform: tokens.typography.scale.button.textTransform,
         },
         numeric: {
-          fontFamily: tokens.typography.monoStack,
           fontVariantNumeric: 'tabular-nums zero',
-          fontFeatureSettings: tokens.typography.numericFeatures,
         },
         code: {
           fontFamily: tokens.typography.monoStack,
@@ -177,18 +190,14 @@ export const createNexusTheme = ({ density, locale }: CreateNexusThemeParams) =>
           },
         },
         MuiPaper: {
-          defaultProps: {
-            elevation: 0,
-          },
           styleOverrides: {
             root: ({ ownerState }) =>
-              ownerState.elevation === 0
+              ownerState.variant === 'outlined'
                 ? {
                     border: `1px solid ${tokens.color.neutral[200]}`,
                     backgroundImage: 'none',
                   }
                 : {
-                    boxShadow: tokens.elevation.overlay,
                     backgroundImage: 'none',
                   },
           },

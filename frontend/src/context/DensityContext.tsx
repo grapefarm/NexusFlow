@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { DensityMode } from '../theme/tokens';
 
 const DENSITY_STORAGE_KEY = 'nexusflow_density';
@@ -30,21 +30,26 @@ const readInitialDensity = (): DensityMode => {
 export const DensityProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [density, setDensityState] = useState<DensityMode>(readInitialDensity);
 
-  const setDensity = (mode: DensityMode) => {
+  const setDensity = useCallback((mode: DensityMode) => {
     setDensityState(mode);
     try {
       localStorage.setItem(DENSITY_STORAGE_KEY, mode);
     } catch {
       // ignore storage access errors
     }
-  };
+  }, []);
 
-  const toggleDensity = () => {
+  const toggleDensity = useCallback(() => {
     setDensity(density === 'compact' ? 'comfortable' : 'compact');
-  };
+  }, [density, setDensity]);
+
+  const value = useMemo(
+    () => ({ density, setDensity, toggleDensity }),
+    [density, setDensity, toggleDensity]
+  );
 
   return (
-    <DensityContext.Provider value={{ density, setDensity, toggleDensity }}>
+    <DensityContext.Provider value={value}>
       {children}
     </DensityContext.Provider>
   );

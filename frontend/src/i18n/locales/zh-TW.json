@@ -8,7 +8,8 @@
     "densityCompact": "緊湊",
     "densityComfortable": "舒適",
     "collapseSidebar": "收合側欄",
-    "expandSidebar": "展開側欄"
+    "expandSidebar": "展開側欄",
+    "openNavigation": "開啟導覽選單"
   },
   "menus": {
     "DASHBOARD": "營運總覽儀表板",

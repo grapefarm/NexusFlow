@@ -244,7 +244,7 @@ export const AppLayout: React.FC = () => {
                   size="small"
                   edge="start"
                   onClick={() => setMobileOpen(true)}
-                  aria-label="open navigation"
+                  aria-label={t('common.openNavigation')}
                 >
                   <MenuIcon fontSize="small" />
                 </IconButton>

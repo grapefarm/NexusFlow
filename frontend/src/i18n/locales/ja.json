@@ -8,7 +8,8 @@
     "densityCompact": "コンパクト",
     "densityComfortable": "ゆったり",
     "collapseSidebar": "サイドバーを折りたたむ",
-    "expandSidebar": "サイドバーを展開"
+    "expandSidebar": "サイドバーを展開",
+    "openNavigation": "ナビゲーションを開く"
   },
   "menus": {
     "DASHBOARD": "業務ダッシュボード",
