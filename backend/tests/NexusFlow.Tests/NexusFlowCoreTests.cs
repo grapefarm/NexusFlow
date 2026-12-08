@@ -1807,7 +1807,7 @@ public class NexusFlowCoreTests
                      && e.VoucherDate <= new DateTime(2026, 12, 31, 23, 59, 59, DateTimeKind.Utc))
             .ToListAsync();
 
-        Assert.Equal(4, decEntries.Count);
+        Assert.Equal(6, decEntries.Count);
         Assert.Contains(decEntries, e => e.VoucherNo == "JV-202612-0001");
     }
 
@@ -1851,4 +1851,76 @@ public class NexusFlowCoreTests
             Assert.Equal(12, entry.VoucherDate.Month);
         }
     }
+
+    [Fact]
+    public async Task DataSeeder_AllSeededVouchers_AreDoubleEntryBalanced_AndTotalDebitEqualsCredit()
+    {
+        var (db, conn) = await CreateSeededDbAsync();
+        await using var _ = conn;
+        await using var __ = db;
+
+        var entries = await db.LedgerEntries.AsNoTracking().ToListAsync();
+        Assert.NotEmpty(entries);
+
+        var byVoucher = entries.GroupBy(e => e.VoucherNo).ToList();
+        Assert.Equal(6, byVoucher.Count);
+
+        foreach (var group in byVoucher)
+        {
+            var debit = group.Sum(x => x.LocalDebit);
+            var credit = group.Sum(x => x.LocalCredit);
+            Assert.True(debit > 0m);
+            Assert.Equal(debit, credit);
+        }
+
+        var totalDebit = entries.Sum(e => e.LocalDebit);
+        var totalCredit = entries.Sum(e => e.LocalCredit);
+        Assert.Equal(totalDebit, totalCredit);
+    }
+
+    [Fact]
+    public void CompanyTimeZoneProvider_AsiaTaipeiMissingFromSystem_FallsBackToUtcPlus8WithoutCrash()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Company:TimeZone"] = "Asia/Taipei" })
+            .Build();
+
+        var tz = CompanyTimeZoneProvider.Resolve(
+            config,
+            id => throw new TimeZoneNotFoundException($"Missing tzdata for {id}"));
+
+        Assert.Equal(TimeSpan.FromHours(8), tz.BaseUtcOffset);
+    }
+
+    [Fact]
+    public Task BomController_CreateAndComplete_RejectsZeroNegativeAndFractionalQtyWith400ProblemDetails() =>
+        RunWithIsolatedApiAsync(async client =>
+        {
+            var loginRes = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("demo.admin", "Demo@1234"));
+            loginRes.EnsureSuccessStatusCode();
+            var auth = await loginRes.Content.ReadFromJsonAsync<LoginResponse>();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
+
+            var wos = await client.GetFromJsonAsync<List<WorkOrderDto>>("/api/bom/work-orders");
+            var wo4 = wos!.First(w => w.OrderNo.EndsWith("-0004"));
+            (await client.PostAsync($"/api/bom/work-orders/{wo4.Id}/issue", null)).EnsureSuccessStatusCode();
+
+            foreach (var badQty in new[] { 0m, -5m, 1.5m })
+            {
+                var createRes = await client.PostAsJsonAsync("/api/bom/work-orders", new
+                {
+                    bomItemId = 1,
+                    plannedQty = badQty,
+                    plannedDate = "2026-12-08",
+                    notes = "invalid qty test"
+                });
+                Assert.Equal(HttpStatusCode.BadRequest, createRes.StatusCode);
+
+                var completeRes = await client.PostAsJsonAsync($"/api/bom/work-orders/{wo4.Id}/complete", new
+                {
+                    qty = badQty
+                });
+                Assert.Equal(HttpStatusCode.BadRequest, completeRes.StatusCode);
+            }
+        });
 }

@@ -130,7 +130,8 @@
     "action": "操作",
     "release": "發放",
     "cancel": "作廢",
-    "close": "結案",
+    "close": "工單結案",
+    "closePanel": "關閉面板",
     "issue": "領料發放",
     "completeReceipt": "完工入庫",
     "completeDialogTitle": "成品完工入庫 — {{orderNo}}",
@@ -147,6 +148,7 @@
     "emptyFilteredDesc": "請嘗試清除或切換狀態篩選條件。",
     "clearFilter": "清除篩選",
     "qtyIntegerError": "計畫數量必須為大於 0 的整數。",
+    "receiptQtyRangeError": "入庫數量必須為 1 至 {{remaining}} 之間的整數。",
     "detailTitle": "工單任務進度 — {{orderNo}}",
     "issueProgressLabel": "發料進度",
     "issueProgressAria": "工單 {{orderNo}} 發料進度",
@@ -332,7 +334,9 @@
     "issueWoConfirm": "確認發料",
     "completeWoTitle": "確定將工單 {{woNo}} 完工入庫？",
     "completeWoDesc": "將記錄成品入庫（+{{qty}}）並自動產生製成品分錄；入庫後無法作廢或沖銷。",
-    "completeWoConfirm": "確認完工入庫"
+    "completeWoConfirm": "確認完工入庫",
+    "receivePartialTitle": "入庫 {{qty}} 件（{{woNo}}）？",
+    "receivePartialConfirm": "確認入庫 {{qty}} 件"
   },
   "toast": {
     "woCreated": "已建立工單 {{woNo}}。",
@@ -341,6 +345,7 @@
     "woClosed": "已結案工單 {{woNo}}。",
     "woIssued": "已完成工單 {{woNo}} 發料。",
     "woCompleted": "已完成工單 {{woNo}} 完工入庫。",
+    "woReceivedPartial": "已入庫 {{qty}} 件（{{woNo}}）。",
     "rbacUpdated": "權限已更新。",
     "excelExported": "已匯出總帳 Excel。",
     "close": "關閉通知"

@@ -130,7 +130,8 @@
     "action": "操作",
     "release": "発行",
     "cancel": "取消",
-    "close": "完了締め",
+    "close": "指図を完了締め",
+    "closePanel": "パネルを閉じる",
     "issue": "資材払出",
     "completeReceipt": "完成入庫",
     "completeDialogTitle": "製品完成入庫 — {{orderNo}}",
@@ -147,6 +148,7 @@
     "emptyFilteredDesc": "ステータスフィルターを解除または変更してください。",
     "clearFilter": "フィルターを解除",
     "qtyIntegerError": "計画数量は 1 以上の整数を入力してください。",
+    "receiptQtyRangeError": "入庫数量は 1 から {{remaining}} までの整数を入力してください。",
     "detailTitle": "製造指図進捗 — {{orderNo}}",
     "issueProgressLabel": "資材払出進捗",
     "issueProgressAria": "製造指図 {{orderNo}} の資材払出進捗",
@@ -332,7 +334,9 @@
     "issueWoConfirm": "資材を払い出す",
     "completeWoTitle": "製造指図 {{woNo}} を完成入庫しますか？",
     "completeWoDesc": "完成品入庫（+{{qty}}）を記録し、製品仕訳を自動計上します。入庫後の取消・逆仕訳はできません。",
-    "completeWoConfirm": "完成入庫する"
+    "completeWoConfirm": "完成入庫する",
+    "receivePartialTitle": "{{woNo}} を {{qty}} 個入庫しますか？",
+    "receivePartialConfirm": "{{qty}} 個入庫する"
   },
   "toast": {
     "woCreated": "製造指図 {{woNo}} を作成しました。",
@@ -341,6 +345,7 @@
     "woClosed": "製造指図 {{woNo}} を完了締めしました。",
     "woIssued": "製造指図 {{woNo}} の資材を払い出しました。",
     "woCompleted": "製造指図 {{woNo}} を完成入庫しました。",
+    "woReceivedPartial": "{{woNo}} を {{qty}} 個入庫しました。",
     "rbacUpdated": "権限を更新しました。",
     "excelExported": "総勘定元帳を Excel 出力しました。",
     "close": "通知を閉じる"

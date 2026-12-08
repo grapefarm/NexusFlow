@@ -754,13 +754,13 @@ public class BomService
                 $"Work order in status {entity.Status} cannot be completed.");
         }
 
-        if (qty <= 0m)
+        if (qty <= 0m || qty != Math.Truncate(qty))
         {
             return new WorkOrderActionResult(
                 null,
                 400,
                 "INVALID_QTY",
-                "Completion quantity must be greater than zero.");
+                "Completion quantity must be a positive whole number.");
         }
 
         if (entity.CompletedQty + qty > entity.PlannedQty)

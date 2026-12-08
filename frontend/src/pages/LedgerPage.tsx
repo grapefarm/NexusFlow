@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   Box,
   Button,
@@ -59,11 +59,12 @@ export const LedgerPage: React.FC = () => {
   const [includeForeign, setIncludeForeign] = useState(true);
   const [report, setReport] = useState<LedgerReport | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const accountsLoadedRef = useRef(false);
 
   const loadLedger = useCallback(async () => {
     try {
       const [accRes, queryRes] = await Promise.all([
-        accounts.length === 0
+        !accountsLoadedRef.current
           ? api.get<LedgerAccountOption[]>('/ledger/accounts', { meta: { handled: true } })
           : Promise.resolve(null),
         api.post<LedgerReport>(
@@ -79,6 +80,7 @@ export const LedgerPage: React.FC = () => {
         ),
       ]);
       if (accRes) {
+        accountsLoadedRef.current = true;
         setAccounts(accRes.data);
       }
       setReport(queryRes.data);
@@ -89,7 +91,7 @@ export const LedgerPage: React.FC = () => {
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, t));
     }
-  }, [accountFrom, accountTo, dateFrom, dateTo, includeForeign, i18n.language, toast, t, accounts.length]);
+  }, [accountFrom, accountTo, dateFrom, dateTo, includeForeign, i18n.language, toast, t]);
 
   const runQuery = useCallback(async () => {
     await loadLedger();
@@ -117,6 +119,13 @@ export const LedgerPage: React.FC = () => {
       toast.error(getApiErrorMessage(err, t));
     }
   };
+
+  const distinctVoucherCount = useMemo(() => {
+    if (!report) return 0;
+    return new Set(
+      report.rows.filter((r) => r.rowType === 'detail' && r.voucherNo).map((r) => r.voucherNo)
+    ).size;
+  }, [report]);
 
   const detailIndices = useMemo(() => {
     if (!report) return [];
@@ -219,7 +228,7 @@ export const LedgerPage: React.FC = () => {
         <CardContent>
           {report && (
             <Stack direction="row" spacing={1.5} sx={{ mb: 1.5 }} flexWrap="wrap">
-              <Chip size="small" label={t('ledger.accountsVouchersChip', { accounts: report.totalAccounts, vouchers: report.totalDetailCount })} />
+              <Chip size="small" label={t('ledger.accountsVouchersChip', { accounts: report.totalAccounts, vouchers: distinctVoucherCount })} />
               <Chip size="small" label={t('ledger.totalDebitChip', { amount: formatNumber(report.totalLocalDebit, i18n.language) })} color="primary" variant="outlined" />
               <Chip size="small" label={t('ledger.totalCreditChip', { amount: formatNumber(report.totalLocalCredit, i18n.language) })} color="success" variant="outlined" />
               <Typography variant="caption" sx={{ color: 'text.secondary', alignSelf: 'center' }}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
@@ -107,7 +107,7 @@ describe('BomPage R4a', () => {
       ['WO-2', 1, 'Issue Materials'],
       ['WO-3', 1, 'Issue Materials'], // InProgress & !isFullyIssued -> Issue is primary
       ['WO-4', 1, 'Complete Receipt'], // InProgress & isFullyIssued -> Complete is primary
-      ['WO-5', 1, 'Close'],
+      ['WO-5', 1, 'Close Work Order'],
       ['WO-6', 0, null],
       ['WO-7', 0, null],
     ];
@@ -212,5 +212,46 @@ describe('BomPage R4a', () => {
 
     await user.click(screen.getByRole('button', { name: 'Clear Filter' }));
     expect(await screen.findByText('WO-1')).toBeInTheDocument();
+  });
+
+  it('shows 100% issued progress for Completed WO, indeterminate for partial InProgress, and validates partial receipt dialog', async () => {
+    setupDefaultBomHandlers([
+      { id: 3, orderNo: 'WO-3', bomItemId: 1, itemCode: 'NX-SPK-PRO', itemName: 'Speaker', plannedQty: 100, completedQty: 40, status: 'InProgress', plannedDate: '2026-12-03', notes: '', isFullyIssued: false },
+      { id: 4, orderNo: 'WO-4', bomItemId: 1, itemCode: 'NX-SPK-PRO', itemName: 'Speaker', plannedQty: 100, completedQty: 40, status: 'InProgress', plannedDate: '2026-12-04', notes: '', isFullyIssued: true },
+      { id: 5, orderNo: 'WO-5', bomItemId: 1, itemCode: 'NX-SPK-PRO', itemName: 'Speaker', plannedQty: 50, completedQty: 50, status: 'Completed', plannedDate: '2026-12-05', notes: '', isFullyIssued: true },
+    ]);
+    const user = userEvent.setup();
+    await renderBom(['/bom?wo=5']);
+
+    const drawer = await screen.findByTestId('wo-detail-drawer');
+    expect(drawer).toHaveTextContent('All required materials issued');
+    expect(within(drawer).getByRole('button', { name: 'Close panel' })).toBeInTheDocument();
+    const issueBarCompleted = within(drawer).getByRole('progressbar', { name: /material issue progress for WO-5/i });
+    expect(issueBarCompleted).toHaveAttribute('aria-valuenow', '100');
+
+    // Close drawer, open WO-3 (InProgress & !isFullyIssued) -> indeterminate bar (no aria-valuenow)
+    await user.click(within(drawer).getByRole('button', { name: 'Close panel' }));
+    await user.click(screen.getByText('WO-3').closest('tr')!);
+    const drawer3 = await screen.findByTestId('wo-detail-drawer');
+    const issueBarPartial = within(drawer3).getByRole('progressbar', { name: /material issue progress for WO-3/i });
+    expect(issueBarPartial).not.toHaveAttribute('aria-valuenow');
+
+    // Open Complete Receipt dialog on WO-4 (remaining = 60) -> validate -3 blocked, 10 opens partial confirm
+    await user.click(within(drawer3).getByRole('button', { name: 'Close panel' }));
+    await user.click(within(screen.getByText('WO-4').closest('tr')!).getByRole('button', { name: 'Complete Receipt' }));
+
+    const receiptInput = await screen.findByLabelText('Receipt Quantity');
+    fireEvent.change(receiptInput, { target: { value: '-3' } });
+    await user.click(screen.getByRole('button', { name: 'Confirm Receipt' }));
+
+    expect(receiptInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Receipt quantity must be a whole number between 1 and 60.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /receive/i })).not.toBeInTheDocument();
+
+    await user.clear(receiptInput);
+    await user.type(receiptInput, '10');
+    await user.click(screen.getByRole('button', { name: 'Confirm Receipt' }));
+
+    expect(await screen.findByText('Receive 10 units (WO-4)?')).toBeInTheDocument();
   });
 });

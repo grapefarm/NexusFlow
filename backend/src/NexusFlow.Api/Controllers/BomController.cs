@@ -61,9 +61,16 @@ public class BomController : ControllerBase
     /// <summary>Create a new Planned work order with atomic WO-yyyyMM-NNNN numbering.</summary>
     [HttpPost("work-orders")]
     [ProducesResponseType(typeof(WorkOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<WorkOrderDto>> CreateWorkOrder([FromBody] CreateWorkOrderRequest req)
     {
+        if (req.PlannedQty <= 0m || req.PlannedQty != Math.Truncate(req.PlannedQty))
+        {
+            ModelState.AddModelError(nameof(req.PlannedQty), "PlannedQty must be a positive whole number.");
+            return ValidationProblem(ModelState);
+        }
+
         try
         {
             var created = await _bomService.CreateWorkOrderAsync(req);

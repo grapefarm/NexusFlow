@@ -4,17 +4,21 @@ public static class CompanyTimeZoneProvider
 {
     public const string DefaultTimeZoneId = "Asia/Taipei";
 
-    public static TimeZoneInfo Resolve(IConfiguration? configuration)
+    public static TimeZoneInfo Resolve(
+        IConfiguration? configuration,
+        Func<string, TimeZoneInfo>? findTimeZone = null)
     {
         var tzId = configuration?["Company:TimeZone"];
-        var isDefault = string.IsNullOrWhiteSpace(tzId);
-        var effectiveId = isDefault ? DefaultTimeZoneId : tzId!;
+        var effectiveId = string.IsNullOrWhiteSpace(tzId) ? DefaultTimeZoneId : tzId.Trim();
+        var resolver = findTimeZone ?? TimeZoneInfo.FindSystemTimeZoneById;
 
         try
         {
-            return TimeZoneInfo.FindSystemTimeZoneById(effectiveId);
+            return resolver(effectiveId);
         }
-        catch (Exception ex) when (isDefault && ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        catch (Exception ex) when (
+            string.Equals(effectiveId, DefaultTimeZoneId, StringComparison.OrdinalIgnoreCase) &&
+            ex is TimeZoneNotFoundException or InvalidTimeZoneException)
         {
             return TimeZoneInfo.CreateCustomTimeZone(
                 DefaultTimeZoneId,

@@ -117,6 +117,7 @@ export const BomPage: React.FC = () => {
   const [completeTarget, setCompleteTarget] = useState<WorkOrder | null>(null);
   const [completeQty, setCompleteQty] = useState<number>(0);
   const [completeError, setCompleteError] = useState('');
+  const [completeFieldError, setCompleteFieldError] = useState('');
   const [selectedWoIds, setSelectedWoIds] = useState<number[]>([]);
   const [mrpResult, setMrpResult] = useState<MrpShortageResponse | null>(null);
 
@@ -388,6 +389,7 @@ export const BomPage: React.FC = () => {
 
   const openCompleteDialog = (wo: WorkOrder) => {
     setCompleteError('');
+    setCompleteFieldError('');
     setCompleteTarget(wo);
     setCompleteQty(Math.max(1, wo.plannedQty - wo.completedQty));
   };
@@ -395,14 +397,31 @@ export const BomPage: React.FC = () => {
   const handleConfirmComplete = async () => {
     if (!completeTarget) return;
     setCompleteError('');
+    setCompleteFieldError('');
+
+    const remaining = completeTarget.plannedQty - completeTarget.completedQty;
+    if (!Number.isInteger(completeQty) || completeQty <= 0 || completeQty > remaining) {
+      setCompleteFieldError(
+        t('bom.receiptQtyRangeError', { remaining: remaining.toLocaleString(i18n.language) })
+      );
+      return;
+    }
+
+    const isPartial = completeQty < remaining;
+    const formattedQty = completeQty.toLocaleString(i18n.language);
+
     const ok = await confirm({
-      title: t('confirm.completeWoTitle', { woNo: completeTarget.orderNo }),
+      title: isPartial
+        ? t('confirm.receivePartialTitle', { qty: formattedQty, woNo: completeTarget.orderNo })
+        : t('confirm.completeWoTitle', { woNo: completeTarget.orderNo }),
       description: t('bom.completeConfirmRatio', {
         completed: completeTarget.completedQty.toLocaleString(i18n.language),
         planned: completeTarget.plannedQty.toLocaleString(i18n.language),
-        qty: completeQty.toLocaleString(i18n.language),
+        qty: formattedQty,
       }),
-      confirmLabel: t('confirm.completeWoConfirm'),
+      confirmLabel: isPartial
+        ? t('confirm.receivePartialConfirm', { qty: formattedQty })
+        : t('confirm.completeWoConfirm'),
       tone: 'default',
     });
     if (!ok) return;
@@ -416,7 +435,12 @@ export const BomPage: React.FC = () => {
       const completedOrderNo = completeTarget.orderNo;
       setCompleteTarget(null);
       setCompleteError('');
-      toast.success(t('toast.woCompleted', { woNo: completedOrderNo }));
+      setCompleteFieldError('');
+      toast.success(
+        isPartial
+          ? t('toast.woReceivedPartial', { qty: formattedQty, woNo: completedOrderNo })
+          : t('toast.woCompleted', { woNo: completedOrderNo })
+      );
       emitOnboardingStep('complete_wo');
       await loadWorkOrders();
     } catch (err: unknown) {
@@ -1103,12 +1127,19 @@ export const BomPage: React.FC = () => {
                 size="small"
                 type="number"
                 label={t('bom.completeDialogQty')}
-                value={completeQty}
+                value={Number.isNaN(completeQty) ? '' : completeQty}
+                error={Boolean(completeFieldError)}
+                helperText={completeFieldError || undefined}
                 onChange={(e) => {
                   setCompleteQty(Number(e.target.value));
+                  if (completeFieldError) setCompleteFieldError('');
                   if (completeError) setCompleteError('');
                 }}
-                inputProps={{ min: 0.0001, step: 'any' }}
+                inputProps={{
+                  min: 1,
+                  step: 1,
+                  'aria-invalid': Boolean(completeFieldError),
+                }}
               />
               {completeError && (
                 <Alert severity="error" role="alert">

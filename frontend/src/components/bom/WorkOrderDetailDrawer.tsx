@@ -59,22 +59,21 @@ export const WorkOrderDetailDrawer: React.FC<WorkOrderDetailDrawerProps> = ({
 
   const isCancelled = workOrder.status === 'Cancelled';
   const isClosed = workOrder.status === 'Closed';
+  const isCompletedOrClosed = workOrder.status === 'Completed' || isClosed;
   const activeStep = getActiveStepIndex(workOrder.status);
 
-  const issueProgressPct = workOrder.isFullyIssued
-    ? 100
-    : workOrder.status === 'InProgress'
-      ? 50
-      : 0;
+  const isFullyIssuedDisplay = Boolean(workOrder.isFullyIssued) || isCompletedOrClosed;
+  const isIndeterminateIssue = workOrder.status === 'InProgress' && !workOrder.isFullyIssued;
+  const issueProgressPct = isFullyIssuedDisplay ? 100 : 0;
 
   const receiptProgressPct =
     workOrder.plannedQty > 0
       ? Math.min(100, Math.round((workOrder.completedQty / workOrder.plannedQty) * 100))
       : 0;
 
-  const issuedLabel = workOrder.isFullyIssued
+  const issuedLabel = isFullyIssuedDisplay
     ? t('bom.issuedStatusFull')
-    : workOrder.status === 'InProgress'
+    : isIndeterminateIssue
       ? t('bom.issuedStatusPartial')
       : t('bom.issuedStatusPending');
 
@@ -98,7 +97,7 @@ export const WorkOrderDetailDrawer: React.FC<WorkOrderDetailDrawerProps> = ({
               {workOrder.itemCode} — {workOrder.itemName}
             </Typography>
           </Box>
-          <IconButton size="small" onClick={onClose} aria-label={t('bom.cancelDialog')}>
+          <IconButton size="small" onClick={onClose} aria-label={t('bom.closePanel')}>
             <CloseIcon fontSize="small" />
           </IconButton>
         </Stack>
@@ -134,8 +133,8 @@ export const WorkOrderDetailDrawer: React.FC<WorkOrderDetailDrawerProps> = ({
               </Typography>
             </Stack>
             <LinearProgress
-              variant="determinate"
-              value={issueProgressPct}
+              variant={isIndeterminateIssue ? 'indeterminate' : 'determinate'}
+              value={isIndeterminateIssue ? undefined : issueProgressPct}
               aria-label={t('bom.issueProgressAria', { orderNo: workOrder.orderNo })}
               sx={{ height: 6, borderRadius: 1 }}
             />

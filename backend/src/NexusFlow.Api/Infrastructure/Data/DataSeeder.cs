@@ -23,7 +23,7 @@ public static class DataSeeder
 
         if (!await db.Roles.AnyAsync())
         {
-            await SeedCoreDataAsync(db, businessToday);
+            await SeedCoreDataAsync(db, businessToday, tp);
         }
 
         await EnsureInventoryMenuAndPermissionsAsync(db);
@@ -72,7 +72,7 @@ public static class DataSeeder
         }
     }
 
-    private static async Task SeedCoreDataAsync(NexusFlowDbContext db, DateTime businessToday)
+    private static async Task SeedCoreDataAsync(NexusFlowDbContext db, DateTime businessToday, TimeProvider tp)
     {
 
         var roles = new List<Role>
@@ -211,23 +211,49 @@ public static class DataSeeder
         var accounts = new List<LedgerAccount>
         {
             new() { AccountNo = "1102", AccountName = "Cash & Bank - Operating", Category = "Asset", NormalSide = 1, OpeningBalance = 1250000m },
+            new() { AccountNo = "2101", AccountName = "Accounts Payable", Category = "Liability", NormalSide = -1, OpeningBalance = 250000m },
+            new() { AccountNo = "4101", AccountName = "Sales Revenue", Category = "Revenue", NormalSide = -1, OpeningBalance = 0m },
             new() { AccountNo = "5101", AccountName = "Direct Material Cost", Category = "Expense", NormalSide = 1, OpeningBalance = 420000m },
             new() { AccountNo = "6201", AccountName = "R&D & Cloud Infrastructure", Category = "Expense", NormalSide = 1, OpeningBalance = 185000m }
         };
         db.LedgerAccounts.AddRange(accounts);
+        await db.SaveChangesAsync();
 
-        // 8 seeded ledger rows across 2 months: 4 in previous month (cross-month opening balance) + 4 in current month (visible on default Ledger view).
+        var docSvc = new DocumentNumberService(db, timeProvider: tp);
+        var prevDate1 = prevMonthStart.AddDays(1);
+        var prevDate2 = prevMonthStart.AddDays(4);
+        var prevDate3 = prevMonthStart.AddDays(9);
+        var curDate1 = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 0);
+        var curDate2 = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 1);
+        var curDate3 = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 2);
+
+        var prevJv1 = await docSvc.NextAsync(DocumentDocType.JournalVoucher, prevDate1);
+        var prevJv2 = await docSvc.NextAsync(DocumentDocType.JournalVoucher, prevDate2);
+        var prevJv3 = await docSvc.NextAsync(DocumentDocType.JournalVoucher, prevDate3);
+        var curJv1 = await docSvc.NextAsync(DocumentDocType.JournalVoucher, curDate1);
+        var curJv2 = await docSvc.NextAsync(DocumentDocType.JournalVoucher, curDate2);
+        var curJv3 = await docSvc.NextAsync(DocumentDocType.JournalVoucher, curDate3);
+
+        // 6 double-entry balanced vouchers (12 rows): 3 in previous month, 3 in current month.
         db.LedgerEntries.AddRange(
-            // Previous month (4 vouchers / 4 rows)
-            new LedgerEntry { AccountNo = "1102", VoucherDate = prevMonthStart.AddDays(1), VoucherNo = $"JV-{prevPeriod}-0001", DeptCode = "FIN01", DeptName = "Treasury", CounterpartyCode = "C-ALPHA", CounterpartyName = "Alpha Retail Group", Summary = "Customer wire settlement for Q4 smart speaker shipment", Currency = "USD", ForeignDebit = 12500m, ForeignCredit = 0m, LocalDebit = 400000m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
-            new LedgerEntry { AccountNo = "1102", VoucherDate = prevMonthStart.AddDays(4), VoucherNo = $"PV-{prevPeriod}-0014", DeptCode = "OPS02", DeptName = "Procurement", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Wire payment for DSP IC batch #DSP-2026B", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 3200m, LocalDebit = 0m, LocalCredit = 102400m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
-            new LedgerEntry { AccountNo = "5101", VoucherDate = prevMonthStart.AddDays(9), VoucherNo = $"MV-{prevPeriod}-0009", DeptCode = "MFG02", DeptName = "SMT Line B", CounterpartyCode = "V-ALUM", CounterpartyName = "PrecisionCNC Co.", Summary = "CNC anodized aluminum shell consumption & scrap adjustment", Currency = "USD", ForeignDebit = 1480m, ForeignCredit = 0m, LocalDebit = 47360m, LocalCredit = 0m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
-            new LedgerEntry { AccountNo = "6201", VoucherDate = prevMonthStart.AddDays(17), VoucherNo = $"EV-{prevPeriod}-0011", DeptCode = "ENG02", DeptName = "QA & Security", CounterpartyCode = "V-SEC", CounterpartyName = "SentinelScan Labs", Summary = "Annual penetration test & CI/CD container vulnerability scanner", Currency = "USD", ForeignDebit = 1500m, ForeignCredit = 0m, LocalDebit = 48000m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
-            // Current month (4 vouchers / 4 rows, clamped to [thisMonthStart, businessToday])
-            new LedgerEntry { AccountNo = "1102", VoucherDate = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 0), VoucherNo = $"JV-{thisPeriod}-0001", DeptCode = "ENG01", DeptName = "Platform Eng", CounterpartyCode = "V-CLOUD", CounterpartyName = "CloudScale Inc.", Summary = "Monthly Kubernetes & managed PostgreSQL cluster billing", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 980m, LocalDebit = 0m, LocalCredit = 31360m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
-            new LedgerEntry { AccountNo = "5101", VoucherDate = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 1), VoucherNo = $"MV-{thisPeriod}-0002", DeptCode = "MFG01", DeptName = "Assembly Line A", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = $"Material issue for WO-{prevPeriod}-0001 (120 PCS Nexus Smart Speaker Pro)", Currency = "USD", ForeignDebit = 3850m, ForeignCredit = 0m, LocalDebit = 123200m, LocalCredit = 0m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
-            new LedgerEntry { AccountNo = "5101", VoucherDate = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 2), VoucherNo = $"MV-{thisPeriod}-0004", DeptCode = "MFG01", DeptName = "Assembly Line A", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Return unused Low-ESR capacitors to main warehouse", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 210m, LocalDebit = 0m, LocalCredit = 6720m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
-            new LedgerEntry { AccountNo = "6201", VoucherDate = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 3), VoucherNo = $"EV-{thisPeriod}-0003", DeptCode = "ENG01", DeptName = "Platform Eng", CounterpartyCode = "V-CLOUD", CounterpartyName = "CloudScale Inc.", Summary = "Staging & Production PostgreSQL HA cluster + automated backups", Currency = "USD", ForeignDebit = 980m, ForeignCredit = 0m, LocalDebit = 31360m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" }
+            // Prev 1: Customer wire settlement (DR 1102 Cash / CR 4101 Sales Revenue)
+            new LedgerEntry { AccountNo = "1102", VoucherDate = prevDate1, VoucherNo = prevJv1, DeptCode = "FIN01", DeptName = "Treasury", CounterpartyCode = "C-ALPHA", CounterpartyName = "Alpha Retail Group", Summary = "Customer wire settlement for Q4 smart speaker shipment", Currency = "USD", ForeignDebit = 12500m, ForeignCredit = 0m, LocalDebit = 400000m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            new LedgerEntry { AccountNo = "4101", VoucherDate = prevDate1, VoucherNo = prevJv1, DeptCode = "FIN01", DeptName = "Treasury", CounterpartyCode = "C-ALPHA", CounterpartyName = "Alpha Retail Group", Summary = "Customer wire settlement for Q4 smart speaker shipment", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 12500m, LocalDebit = 0m, LocalCredit = 400000m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            // Prev 2: Raw material purchase on credit (DR 1401 Raw Materials / CR 2101 Accounts Payable)
+            new LedgerEntry { AccountNo = "1401", VoucherDate = prevDate2, VoucherNo = prevJv2, DeptCode = "OPS02", DeptName = "Procurement", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Raw material purchase for DSP IC batch #DSP-2026B", Currency = "USD", ForeignDebit = 3200m, ForeignCredit = 0m, LocalDebit = 102400m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            new LedgerEntry { AccountNo = "2101", VoucherDate = prevDate2, VoucherNo = prevJv2, DeptCode = "OPS02", DeptName = "Procurement", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Raw material purchase for DSP IC batch #DSP-2026B", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 3200m, LocalDebit = 0m, LocalCredit = 102400m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            // Prev 3: Vendor payment (DR 2101 Accounts Payable / CR 1102 Cash)
+            new LedgerEntry { AccountNo = "2101", VoucherDate = prevDate3, VoucherNo = prevJv3, DeptCode = "FIN01", DeptName = "Treasury", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Wire payment for DSP IC batch #DSP-2026B", Currency = "USD", ForeignDebit = 3200m, ForeignCredit = 0m, LocalDebit = 102400m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            new LedgerEntry { AccountNo = "1102", VoucherDate = prevDate3, VoucherNo = prevJv3, DeptCode = "FIN01", DeptName = "Treasury", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Wire payment for DSP IC batch #DSP-2026B", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 3200m, LocalDebit = 0m, LocalCredit = 102400m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            // Cur 1: Cloud & Kubernetes billing (DR 6201 R&D / CR 1102 Cash)
+            new LedgerEntry { AccountNo = "6201", VoucherDate = curDate1, VoucherNo = curJv1, DeptCode = "ENG01", DeptName = "Platform Eng", CounterpartyCode = "V-CLOUD", CounterpartyName = "CloudScale Inc.", Summary = "Monthly Kubernetes & managed PostgreSQL cluster billing", Currency = "USD", ForeignDebit = 980m, ForeignCredit = 0m, LocalDebit = 31360m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            new LedgerEntry { AccountNo = "1102", VoucherDate = curDate1, VoucherNo = curJv1, DeptCode = "ENG01", DeptName = "Platform Eng", CounterpartyCode = "V-CLOUD", CounterpartyName = "CloudScale Inc.", Summary = "Monthly Kubernetes & managed PostgreSQL cluster billing", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 980m, LocalDebit = 0m, LocalCredit = 31360m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            // Cur 2: Direct material consumption (DR 5101 Direct Material Cost / CR 1401 Raw Materials)
+            new LedgerEntry { AccountNo = "5101", VoucherDate = curDate2, VoucherNo = curJv2, DeptCode = "MFG01", DeptName = "Assembly Line A", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = $"Material consumption for WO-{prevPeriod}-0001 (120 PCS Nexus Smart Speaker Pro)", Currency = "USD", ForeignDebit = 3850m, ForeignCredit = 0m, LocalDebit = 123200m, LocalCredit = 0m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
+            new LedgerEntry { AccountNo = "1401", VoucherDate = curDate2, VoucherNo = curJv2, DeptCode = "MFG01", DeptName = "Assembly Line A", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = $"Material consumption for WO-{prevPeriod}-0001 (120 PCS Nexus Smart Speaker Pro)", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 3850m, LocalDebit = 0m, LocalCredit = 123200m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
+            // Cur 3: Security audit accrual (DR 6201 R&D / CR 2101 Accounts Payable)
+            new LedgerEntry { AccountNo = "6201", VoucherDate = curDate3, VoucherNo = curJv3, DeptCode = "ENG02", DeptName = "QA & Security", CounterpartyCode = "V-SEC", CounterpartyName = "SentinelScan Labs", Summary = "Annual penetration test & CI/CD container vulnerability scanner", Currency = "USD", ForeignDebit = 1500m, ForeignCredit = 0m, LocalDebit = 48000m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            new LedgerEntry { AccountNo = "2101", VoucherDate = curDate3, VoucherNo = curJv3, DeptCode = "ENG02", DeptName = "QA & Security", CounterpartyCode = "V-SEC", CounterpartyName = "SentinelScan Labs", Summary = "Annual penetration test & CI/CD container vulnerability scanner", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 1500m, LocalDebit = 0m, LocalCredit = 48000m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" }
         );
 
         await db.SaveChangesAsync();

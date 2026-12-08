@@ -130,7 +130,8 @@
     "action": "Action",
     "release": "Release",
     "cancel": "Cancel",
-    "close": "Close",
+    "close": "Close Work Order",
+    "closePanel": "Close panel",
     "issue": "Issue Materials",
     "completeReceipt": "Complete Receipt",
     "completeDialogTitle": "FG Receipt — {{orderNo}}",
@@ -147,6 +148,7 @@
     "emptyFilteredDesc": "Try clearing or switching the status filter.",
     "clearFilter": "Clear Filter",
     "qtyIntegerError": "Planned quantity must be a whole number greater than 0.",
+    "receiptQtyRangeError": "Receipt quantity must be a whole number between 1 and {{remaining}}.",
     "detailTitle": "Work Order Progress — {{orderNo}}",
     "issueProgressLabel": "Material Issue Progress",
     "issueProgressAria": "Material issue progress for {{orderNo}}",
@@ -332,7 +334,9 @@
     "issueWoConfirm": "Issue Materials",
     "completeWoTitle": "Complete Work Order {{woNo}}?",
     "completeWoDesc": "This records finished goods receipt (+{{qty}}), posts FG ledger entries, and cannot be voided or reversed.",
-    "completeWoConfirm": "Complete Work Order"
+    "completeWoConfirm": "Complete Work Order",
+    "receivePartialTitle": "Receive {{qty}} units ({{woNo}})?",
+    "receivePartialConfirm": "Receive {{qty}}"
   },
   "toast": {
     "woCreated": "Work order {{woNo}} created.",
@@ -341,6 +345,7 @@
     "woClosed": "Work order {{woNo}} closed.",
     "woIssued": "Materials issued for {{woNo}}.",
     "woCompleted": "Work order {{woNo}} completed.",
+    "woReceivedPartial": "Received {{qty}} units for {{woNo}}.",
     "rbacUpdated": "Permission updated.",
     "excelExported": "Ledger exported to Excel.",
     "close": "Close notification"
