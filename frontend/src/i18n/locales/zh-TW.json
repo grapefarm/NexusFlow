@@ -21,11 +21,16 @@
   },
   "login": {
     "subtitle": "企業營運與智慧製造中台",
+    "welcome": "歡迎回到 NexusFlow",
     "username": "帳號",
     "password": "密碼",
     "signIn": "登入",
     "signingIn": "登入中...",
-    "demoDivider": "面試官一鍵切換 Demo 帳號",
+    "demoDivider": "Demo 展示環境",
+    "demoSectionTitle": "Demo 展示帳號",
+    "demoAdminName": "系統管理員",
+    "demoFillAdmin": "一鍵填入 Demo 管理員",
+    "demoHint": "點擊後僅填入 demo.admin 帳號密碼，不會自動送出。",
     "demoAdmin": "管理員 (完整權限)",
     "demoPlanner": "生管 (BOM 與工單)",
     "demoFinance": "財務 (總帳與匯出)"
@@ -163,7 +168,12 @@
     "action": "動作",
     "entity": "實體對象",
     "oldValues": "變更前 (Old)",
-    "newValues": "變更後 (New)"
+    "newValues": "變更後 (New)",
+    "actions": {
+      "Added": "新增",
+      "Modified": "修改",
+      "Deleted": "刪除"
+    }
   },
   "rbac": {
     "title": "角色與選單權限矩陣",
@@ -209,5 +219,58 @@
     "colSources": "需求來源",
     "sourceWo": "工單 {{orderNo}}：{{qty}}",
     "sourceParent": "來自半成品 {{parentCode}} 缺量：{{qty}}"
+  },
+  "status": {
+    "Planned": "已排程",
+    "Released": "已發放",
+    "InProgress": "生產中",
+    "Completed": "已完工",
+    "Closed": "已結案",
+    "Cancelled": "已作廢",
+    "OPENING": "期初開帳",
+    "ISSUE": "領料發放",
+    "FG_RECEIPT": "完工入庫",
+    "Finished": "成品",
+    "SubAssembly": "半成品",
+    "RawMaterial": "原料",
+    "Added": "新增",
+    "Modified": "修改",
+    "Deleted": "刪除",
+    "Shortage": "缺料",
+    "Sufficient": "充足",
+    "AutoPosted": "自動過帳"
+  },
+  "confirm": {
+    "cancel": "取消",
+    "confirm": "確認",
+    "cancelWoTitle": "確定作廢工單 {{woNo}}？",
+    "cancelWoDesc": "此操作會將工單從「已排程 / 已發放」變更為「已作廢」，且無法復原。（僅尚未發料的已排程或已發放工單可作廢。）",
+    "cancelWoConfirm": "確認作廢",
+    "closeWoTitle": "確定結案工單 {{woNo}}？",
+    "closeWoDesc": "此操作會將工單狀態設為「已結案」，結案後無法重新開啟或修改。",
+    "closeWoConfirm": "確認結案",
+    "issueWoTitle": "確定為工單 {{woNo}} 發料？",
+    "issueWoDesc": "將從庫存扣減所需原料並自動產生在製品 (WIP) 分錄；發料完成後無法作廢或沖銷。",
+    "issueWoConfirm": "確認發料",
+    "completeWoTitle": "確定將工單 {{woNo}} 完工入庫？",
+    "completeWoDesc": "將記錄成品入庫（+{{qty}}）並自動產生製成品分錄；入庫後無法作廢或沖銷。",
+    "completeWoConfirm": "確認完工入庫"
+  },
+  "toast": {
+    "woCreated": "已建立工單 {{woNo}}。",
+    "woReleased": "已發放工單 {{woNo}}。",
+    "woCancelled": "已作廢工單 {{woNo}}。",
+    "woClosed": "已結案工單 {{woNo}}。",
+    "woIssued": "已完成工單 {{woNo}} 發料。",
+    "woCompleted": "已完成工單 {{woNo}} 完工入庫。",
+    "rbacUpdated": "權限已更新。",
+    "excelExported": "已匯出總帳 Excel。",
+    "close": "關閉通知"
+  },
+  "empty": {
+    "noData": "目前沒有資料",
+    "noWorkOrders": "尚無製造工單",
+    "noAuditLogs": "尚無審計追蹤事件",
+    "noInventory": "查無庫存料件"
   }
 }

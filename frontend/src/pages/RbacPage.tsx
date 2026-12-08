@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Card,
   CardContent,
   Checkbox,
@@ -16,15 +15,16 @@ import {
 import { useTranslation } from 'react-i18next';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../components/feedback/ToastProvider';
 import type { MenuItemDto, RoleItem } from '../types/portal';
 import { getApiErrorMessage } from '../utils/errorHandling';
 
 export const RbacPage: React.FC = () => {
   const { refreshUser } = useAuth();
   const { t } = useTranslation();
+  const toast = useToast();
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [menus, setMenus] = useState<MenuItemDto[]>([]);
-  const [error, setError] = useState('');
 
   const loadData = async () => {
     const [rRes, mRes] = await Promise.all([
@@ -40,7 +40,6 @@ export const RbacPage: React.FC = () => {
   }, []);
 
   const toggleMenu = async (role: RoleItem, menuCode: string) => {
-    setError('');
     const exists = role.allowedMenuCodes.includes(menuCode);
     const next = exists
       ? role.allowedMenuCodes.filter((c) => c !== menuCode)
@@ -48,10 +47,11 @@ export const RbacPage: React.FC = () => {
 
     try {
       await api.put(`/rbac/roles/${role.id}/menus`, { allowedMenuCodes: next });
+      toast.success(t('toast.rbacUpdated'));
       await loadData();
       await refreshUser();
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err, t));
+      toast.error(getApiErrorMessage(err, t));
     }
   };
 
@@ -66,12 +66,6 @@ export const RbacPage: React.FC = () => {
             {t('rbac.subtitle')}
           </Typography>
         </Stack>
-
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
-            {error}
-          </Alert>
-        )}
 
         <Table>
           <TableHead>

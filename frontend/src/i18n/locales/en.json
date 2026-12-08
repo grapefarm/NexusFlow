@@ -21,11 +21,16 @@
   },
   "login": {
     "subtitle": "Operations & Manufacturing Portal",
+    "welcome": "Welcome back to NexusFlow",
     "username": "Username",
     "password": "Password",
     "signIn": "Sign In",
     "signingIn": "Signing in...",
-    "demoDivider": "One-Click Interviewer Demo",
+    "demoDivider": "Demo Environment",
+    "demoSectionTitle": "Demo Account",
+    "demoAdminName": "System Administrator",
+    "demoFillAdmin": "Fill Demo Admin",
+    "demoHint": "Fills demo.admin credentials without auto-submitting.",
     "demoAdmin": "Admin (Full Access)",
     "demoPlanner": "Planner (BOM & MRP)",
     "demoFinance": "Finance (Ledger & Excel)"
@@ -163,7 +168,12 @@
     "action": "Action",
     "entity": "Entity",
     "oldValues": "Old Values",
-    "newValues": "New Values"
+    "newValues": "New Values",
+    "actions": {
+      "Added": "Added",
+      "Modified": "Modified",
+      "Deleted": "Deleted"
+    }
   },
   "rbac": {
     "title": "Role & Menu Access Matrix",
@@ -209,5 +219,58 @@
     "colSources": "Demand Sources",
     "sourceWo": "{{orderNo}}: {{qty}}",
     "sourceParent": "via {{parentCode}}: {{qty}}"
+  },
+  "status": {
+    "Planned": "Planned",
+    "Released": "Released",
+    "InProgress": "In Progress",
+    "Completed": "Completed",
+    "Closed": "Closed",
+    "Cancelled": "Cancelled",
+    "OPENING": "Opening Balance",
+    "ISSUE": "Material Issue",
+    "FG_RECEIPT": "FG Receipt",
+    "Finished": "Finished",
+    "SubAssembly": "Sub-Assembly",
+    "RawMaterial": "Raw Material",
+    "Added": "Added",
+    "Modified": "Modified",
+    "Deleted": "Deleted",
+    "Shortage": "Shortage",
+    "Sufficient": "Sufficient",
+    "AutoPosted": "Auto-Posted"
+  },
+  "confirm": {
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "cancelWoTitle": "Cancel Work Order {{woNo}}?",
+    "cancelWoDesc": "This transitions the work order from Planned/Released to Cancelled. This action cannot be undone. (Only Planned/Released work orders with no issued materials can be cancelled.)",
+    "cancelWoConfirm": "Cancel Work Order",
+    "closeWoTitle": "Close Work Order {{woNo}}?",
+    "closeWoDesc": "This transitions the work order to Closed. Closed work orders cannot be reopened or modified.",
+    "closeWoConfirm": "Close Work Order",
+    "issueWoTitle": "Issue Materials for {{woNo}}?",
+    "issueWoDesc": "This deducts required raw materials from inventory and posts WIP accounting entries. Material issue cannot be voided or reversed.",
+    "issueWoConfirm": "Issue Materials",
+    "completeWoTitle": "Complete Work Order {{woNo}}?",
+    "completeWoDesc": "This records finished goods receipt (+{{qty}}), posts FG ledger entries, and cannot be voided or reversed.",
+    "completeWoConfirm": "Complete Work Order"
+  },
+  "toast": {
+    "woCreated": "Work order {{woNo}} created.",
+    "woReleased": "Work order {{woNo}} released.",
+    "woCancelled": "Work order {{woNo}} cancelled.",
+    "woClosed": "Work order {{woNo}} closed.",
+    "woIssued": "Materials issued for {{woNo}}.",
+    "woCompleted": "Work order {{woNo}} completed.",
+    "rbacUpdated": "Permission updated.",
+    "excelExported": "Ledger exported to Excel.",
+    "close": "Close notification"
+  },
+  "empty": {
+    "noData": "No data available",
+    "noWorkOrders": "No work orders yet",
+    "noAuditLogs": "No audit trail events recorded",
+    "noInventory": "No inventory items found"
   }
 }

@@ -1,0 +1,133 @@
+import React from 'react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@mui/material';
+import { TableSkeleton } from '../feedback/TableSkeleton';
+import { EmptyState } from './EmptyState';
+
+export interface DataTableColumn<T> {
+  key: string;
+  header: React.ReactNode;
+  align?: 'left' | 'right' | 'center';
+  width?: number | string;
+  nowrap?: boolean;
+  numeric?: boolean;
+  code?: boolean;
+  render: (row: T, index: number) => React.ReactNode;
+}
+
+interface DataTableProps<T> {
+  columns: DataTableColumn<T>[];
+  rows: T[];
+  rowKey: (row: T, index: number) => string | number;
+  loading?: boolean;
+  skeletonRows?: number;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  emptyActionLabel?: string;
+  onEmptyAction?: () => void;
+  maxHeight?: number | string;
+  onRowClick?: (row: T, index: number) => void;
+}
+
+export function DataTable<T>({
+  columns,
+  rows,
+  rowKey,
+  loading = false,
+  skeletonRows = 5,
+  emptyTitle = 'No records found',
+  emptyDescription,
+  emptyActionLabel,
+  onEmptyAction,
+  maxHeight,
+  onRowClick,
+}: DataTableProps<T>) {
+  const showEmpty = !loading && rows.length === 0;
+
+  return (
+    <TableContainer
+      sx={{
+        border: (th) => `1px solid ${th.palette.divider}`,
+        borderRadius: 1,
+        ...(maxHeight ? { maxHeight } : {}),
+      }}
+    >
+      <Table stickyHeader>
+        <TableHead>
+          <TableRow>
+            {columns.map((col) => (
+              <TableCell
+                key={col.key}
+                align={col.numeric ? 'right' : col.align ?? 'left'}
+                sx={{
+                  width: col.width,
+                  whiteSpace: col.nowrap || col.code || col.numeric ? 'nowrap' : undefined,
+                }}
+              >
+                {col.header}
+              </TableCell>
+            ))}
+          </TableRow>
+        </TableHead>
+
+        {loading ? (
+          <TableSkeleton rows={skeletonRows} columns={columns.length} />
+        ) : showEmpty ? (
+          <TableBody>
+            <TableRow>
+              <TableCell colSpan={columns.length} sx={{ p: 0, borderBottom: 'none' }}>
+                <EmptyState
+                  title={emptyTitle}
+                  description={emptyDescription}
+                  actionLabel={emptyActionLabel}
+                  onAction={onEmptyAction}
+                />
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        ) : (
+          <TableBody>
+            {rows.map((row, idx) => (
+              <TableRow
+                key={rowKey(row, idx)}
+                hover={Boolean(onRowClick)}
+                onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
+                sx={{ cursor: onRowClick ? 'pointer' : 'default' }}
+              >
+                {columns.map((col) => {
+                  const content = col.render(row, idx);
+                  const wrapped = col.numeric ? (
+                    <Typography variant="numeric">{content}</Typography>
+                  ) : col.code ? (
+                    <Typography variant="code">{content}</Typography>
+                  ) : (
+                    content
+                  );
+
+                  return (
+                    <TableCell
+                      key={col.key}
+                      align={col.numeric ? 'right' : col.align ?? 'left'}
+                      sx={{
+                        whiteSpace: col.nowrap || col.code || col.numeric ? 'nowrap' : undefined,
+                      }}
+                    >
+                      {wrapped}
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableBody>
+        )}
+      </Table>
+    </TableContainer>
+  );
+}

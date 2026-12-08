@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { api } from '../services/api';
+import { StatusPill } from '../components/data/StatusPill';
 import type { AuditLogItem } from '../types/portal';
 import { formatDateTime } from '../utils/formatters';
 
@@ -60,11 +61,7 @@ export const AuditPage: React.FC = () => {
                 </TableCell>
                 <TableCell sx={{ fontWeight: 500 }}>{log.actorUsername}</TableCell>
                 <TableCell>
-                  <Chip
-                    size="small"
-                    label={log.action}
-                    color={log.action === 'Added' ? 'success' : log.action === 'Modified' ? 'primary' : 'error'}
-                  />
+                  <StatusPill status={log.action} />
                 </TableCell>
                 <TableCell>
                   <Typography variant="code">

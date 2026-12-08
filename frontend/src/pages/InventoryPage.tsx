@@ -3,7 +3,6 @@ import {
   Box,
   Card,
   CardContent,
-  Chip,
   Drawer,
   IconButton,
   Stack,
@@ -17,6 +16,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { api } from '../services/api';
+import { StatusPill } from '../components/data/StatusPill';
 import type { InventoryBalanceItem, InventoryTransactionItem } from '../types/portal';
 import { formatDateTime, formatNumber } from '../utils/formatters';
 
@@ -81,12 +81,7 @@ export const InventoryPage: React.FC = () => {
                   </TableCell>
                   <TableCell sx={{ fontWeight: 500 }}>{row.itemName}</TableCell>
                   <TableCell>
-                    <Chip
-                      size="small"
-                      label={t(`inventory.types.${row.itemType}`, { defaultValue: row.itemType })}
-                      color={row.itemType === 'Finished' ? 'primary' : row.itemType === 'SubAssembly' ? 'secondary' : 'default'}
-                      variant="outlined"
-                    />
+                    <StatusPill status={row.itemType} />
                   </TableCell>
                   <TableCell align="right">
                     <Typography variant="numeric" sx={{ fontWeight: 500, color: 'semantic.success.text' }}>
@@ -153,11 +148,7 @@ export const InventoryPage: React.FC = () => {
                         </Typography>
                       </TableCell>
                       <TableCell>
-                        <Chip
-                          size="small"
-                          label={t(`inventory.txnTypes.${txn.txnType}`, { defaultValue: txn.txnType })}
-                          color={txn.qty >= 0 ? 'success' : 'warning'}
-                        />
+                        <StatusPill status={txn.txnType} />
                       </TableCell>
                       <TableCell align="right">
                         <Typography

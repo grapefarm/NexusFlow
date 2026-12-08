@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { ThemeProvider } from '@mui/material';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n';
+import { createNexusTheme } from '../theme/createNexusTheme';
+import { ToastProvider } from '../components/feedback/ToastProvider';
+import { ConfirmProvider } from '../components/feedback/ConfirmProvider';
 import { BomPage } from '../pages/BomPage';
 import { server } from './setup';
 
@@ -162,7 +166,13 @@ describe('BomPage MRP selection & shortage highlight', () => {
     const user = userEvent.setup();
     render(
       <I18nextProvider i18n={i18n}>
-        <BomPage />
+        <ThemeProvider theme={createNexusTheme({ density: 'compact', locale: 'en' })}>
+          <ToastProvider>
+            <ConfirmProvider>
+              <BomPage />
+            </ConfirmProvider>
+          </ToastProvider>
+        </ThemeProvider>
       </I18nextProvider>
     );
 
@@ -188,6 +198,7 @@ describe('BomPage MRP selection & shortage highlight', () => {
     // Simulate reload where WO-ACTIVE-01 transitions to Completed -> selected count must reset to 0
     workOrdersPhase = 2;
     await user.click(screen.getByRole('button', { name: /cancel/i }));
+    await user.click(await screen.findByRole('button', { name: /cancel work order/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /calculate mrp shortage \(0\)/i })).toBeDisabled();

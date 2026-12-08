@@ -31,6 +31,9 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '../services/api';
 import { PageGrid } from '../components/PageGrid';
+import { StatusPill } from '../components/data/StatusPill';
+import { useToast } from '../components/feedback/ToastProvider';
+import { useConfirm } from '../components/feedback/ConfirmProvider';
 import type {
   BomExplosionResponse,
   BomItem,
@@ -93,6 +96,8 @@ const renderTree = (node: BomTreeNode, t: TFunction, locale: string) => (
 
 export const BomPage: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [items, setItems] = useState<BomItem[]>([]);
   const [selectedItemId, setSelectedItemId] = useState<number>(0);
   const [plannedQty, setPlannedQty] = useState<number>(120);
@@ -100,9 +105,9 @@ export const BomPage: React.FC = () => {
   const [standardCostInfo, setStandardCostInfo] = useState<BomItemStandardCost | null>(null);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [notes, setNotes] = useState(() => t('bom.defaultNotes'));
-  const [error, setError] = useState('');
   const [completeTarget, setCompleteTarget] = useState<WorkOrder | null>(null);
   const [completeQty, setCompleteQty] = useState<number>(0);
+  const [completeError, setCompleteError] = useState('');
   const [selectedWoIds, setSelectedWoIds] = useState<number[]>([]);
   const [mrpResult, setMrpResult] = useState<MrpShortageResponse | null>(null);
 
@@ -140,13 +145,18 @@ export const BomPage: React.FC = () => {
 
   const handleCreateWorkOrder = async () => {
     if (!selectedItemId || plannedQty <= 0) return;
-    await api.post('/bom/work-orders', {
-      bomItemId: selectedItemId,
-      plannedQty,
-      plannedDate: new Date().toISOString().slice(0, 10),
-      notes,
-    });
-    await loadWorkOrders();
+    try {
+      const { data } = await api.post<WorkOrder>('/bom/work-orders', {
+        bomItemId: selectedItemId,
+        plannedQty,
+        plannedDate: new Date().toISOString().slice(0, 10),
+        notes,
+      });
+      toast.success(t('toast.woCreated', { woNo: data.orderNo }));
+      await loadWorkOrders();
+    } catch (err: unknown) {
+      toast.error(formatWorkOrderError(err));
+    }
   };
 
   const formatWorkOrderError = (err: unknown): string => {
@@ -169,42 +179,80 @@ export const BomPage: React.FC = () => {
     return baseMsg;
   };
 
-  const handleTransitionStatus = async (id: number, action: 'release' | 'cancel' | 'close') => {
-    setError('');
+  const handleTransitionStatus = async (wo: WorkOrder, action: 'release' | 'cancel' | 'close') => {
+    if (action === 'cancel') {
+      const ok = await confirm({
+        title: t('confirm.cancelWoTitle', { woNo: wo.orderNo }),
+        description: t('confirm.cancelWoDesc'),
+        confirmLabel: t('confirm.cancelWoConfirm'),
+        tone: 'danger',
+      });
+      if (!ok) return;
+    } else if (action === 'close') {
+      const ok = await confirm({
+        title: t('confirm.closeWoTitle', { woNo: wo.orderNo }),
+        description: t('confirm.closeWoDesc'),
+        confirmLabel: t('confirm.closeWoConfirm'),
+        tone: 'default',
+      });
+      if (!ok) return;
+    }
+
     try {
-      await api.patch(`/bom/work-orders/${id}/${action}`);
+      await api.patch(`/bom/work-orders/${wo.id}/${action}`);
+      const toastKey =
+        action === 'release' ? 'toast.woReleased' : action === 'cancel' ? 'toast.woCancelled' : 'toast.woClosed';
+      toast.success(t(toastKey, { woNo: wo.orderNo }));
       await loadWorkOrders();
     } catch (err: unknown) {
-      setError(formatWorkOrderError(err));
+      toast.error(formatWorkOrderError(err));
     }
   };
 
-  const handleIssueMaterials = async (id: number) => {
-    setError('');
+  const handleIssueMaterials = async (wo: WorkOrder) => {
+    const ok = await confirm({
+      title: t('confirm.issueWoTitle', { woNo: wo.orderNo }),
+      description: t('confirm.issueWoDesc'),
+      confirmLabel: t('confirm.issueWoConfirm'),
+      tone: 'default',
+    });
+    if (!ok) return;
+
     try {
-      await api.post(`/bom/work-orders/${id}/issue`);
+      await api.post(`/bom/work-orders/${wo.id}/issue`);
+      toast.success(t('toast.woIssued', { woNo: wo.orderNo }));
       await loadWorkOrders();
     } catch (err: unknown) {
-      setError(formatWorkOrderError(err));
+      toast.error(formatWorkOrderError(err));
     }
   };
 
   const openCompleteDialog = (wo: WorkOrder) => {
-    setError('');
+    setCompleteError('');
     setCompleteTarget(wo);
     setCompleteQty(Math.max(1, wo.plannedQty - wo.completedQty));
   };
 
   const handleConfirmComplete = async () => {
     if (!completeTarget) return;
-    setError('');
+    setCompleteError('');
+    const ok = await confirm({
+      title: t('confirm.completeWoTitle', { woNo: completeTarget.orderNo }),
+      description: t('confirm.completeWoDesc', { qty: completeQty.toLocaleString(i18n.language) }),
+      confirmLabel: t('confirm.completeWoConfirm'),
+      tone: 'default',
+    });
+    if (!ok) return;
+
     try {
       await api.post(`/bom/work-orders/${completeTarget.id}/complete`, { qty: completeQty });
+      const completedOrderNo = completeTarget.orderNo;
       setCompleteTarget(null);
+      setCompleteError('');
+      toast.success(t('toast.woCompleted', { woNo: completedOrderNo }));
       await loadWorkOrders();
     } catch (err: unknown) {
-      setCompleteTarget(null);
-      setError(formatWorkOrderError(err));
+      setCompleteError(formatWorkOrderError(err));
     }
   };
 
@@ -225,41 +273,18 @@ export const BomPage: React.FC = () => {
   };
 
   const handleCalculateMrp = async () => {
-    setError('');
     try {
       const { data } = await api.post<MrpShortageResponse>('/mrp/shortage', {
         workOrderIds: selectedWoIds,
       });
       setMrpResult(data);
     } catch (err: unknown) {
-      setError(formatWorkOrderError(err));
-    }
-  };
-
-  const getStatusColor = (status: string): 'default' | 'primary' | 'warning' | 'success' | 'error' | 'info' => {
-    switch (status) {
-      case 'Released':
-        return 'primary';
-      case 'InProgress':
-        return 'warning';
-      case 'Completed':
-        return 'success';
-      case 'Cancelled':
-        return 'error';
-      case 'Closed':
-        return 'info';
-      default:
-        return 'default';
+      toast.error(formatWorkOrderError(err));
     }
   };
 
   return (
     <Stack spacing={3}>
-      {error && (
-        <Alert severity="error" onClose={() => setError('')}>
-          {error}
-        </Alert>
-      )}
       <Card>
         <CardContent>
           <Stack direction="row" flexWrap="wrap" gap={2} alignItems="center">
@@ -478,11 +503,7 @@ export const BomPage: React.FC = () => {
                     </Typography>
                   </TableCell>
                   <TableCell>
-                    <Chip
-                      size="small"
-                      label={t(`bom.statuses.${wo.status}`, { defaultValue: wo.status })}
-                      color={getStatusColor(wo.status)}
-                    />
+                    <StatusPill status={wo.status} />
                   </TableCell>
                   <TableCell>{wo.notes}</TableCell>
                   <TableCell align="right">
@@ -492,7 +513,7 @@ export const BomPage: React.FC = () => {
                           <Button
                             size="small"
                             variant="outlined"
-                            onClick={() => handleTransitionStatus(wo.id, 'release')}
+                            onClick={() => handleTransitionStatus(wo, 'release')}
                             sx={{ textTransform: 'none' }}
                           >
                             {t('bom.release')}
@@ -500,7 +521,7 @@ export const BomPage: React.FC = () => {
                           <Button
                             size="small"
                             color="error"
-                            onClick={() => handleTransitionStatus(wo.id, 'cancel')}
+                            onClick={() => handleTransitionStatus(wo, 'cancel')}
                             sx={{ textTransform: 'none' }}
                           >
                             {t('bom.cancel')}
@@ -512,7 +533,7 @@ export const BomPage: React.FC = () => {
                           <Button
                             size="small"
                             variant="contained"
-                            onClick={() => handleIssueMaterials(wo.id)}
+                            onClick={() => handleIssueMaterials(wo)}
                             sx={{ textTransform: 'none' }}
                           >
                             {t('bom.issue')}
@@ -520,7 +541,7 @@ export const BomPage: React.FC = () => {
                           <Button
                             size="small"
                             color="error"
-                            onClick={() => handleTransitionStatus(wo.id, 'cancel')}
+                            onClick={() => handleTransitionStatus(wo, 'cancel')}
                             sx={{ textTransform: 'none' }}
                           >
                             {t('bom.cancel')}
@@ -533,7 +554,7 @@ export const BomPage: React.FC = () => {
                             <Button
                               size="small"
                               variant="outlined"
-                              onClick={() => handleIssueMaterials(wo.id)}
+                              onClick={() => handleIssueMaterials(wo)}
                               sx={{ textTransform: 'none' }}
                             >
                               {t('bom.issue')}
@@ -555,7 +576,7 @@ export const BomPage: React.FC = () => {
                           size="small"
                           variant="outlined"
                           color="info"
-                          onClick={() => handleTransitionStatus(wo.id, 'close')}
+                          onClick={() => handleTransitionStatus(wo, 'close')}
                           sx={{ textTransform: 'none' }}
                         >
                           {t('bom.close')}
@@ -629,11 +650,7 @@ export const BomPage: React.FC = () => {
                         </Typography>
                       </TableCell>
                       <TableCell>
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          label={t(`inventory.types.${item.itemType}`, { defaultValue: item.itemType })}
-                        />
+                        <StatusPill status={item.itemType} />
                       </TableCell>
                       <TableCell align="right">
                         <Typography variant="numeric">{item.grossRequirement.toLocaleString(i18n.language)}</Typography>
@@ -655,19 +672,12 @@ export const BomPage: React.FC = () => {
                       </TableCell>
                       <TableCell align="right">
                         {hasShortage ? (
-                          <Chip
-                            size="small"
-                            color="error"
-                            label={
-                              <Typography variant="numeric" sx={{ fontWeight: 700 }}>
-                                {item.shortage.toLocaleString(i18n.language)}
-                              </Typography>
-                            }
+                          <StatusPill
+                            status="Shortage"
+                            label={item.shortage.toLocaleString(i18n.language)}
                           />
                         ) : (
-                          <Typography variant="numeric" sx={{ color: 'semantic.success.text', fontWeight: 500 }}>
-                            0
-                          </Typography>
+                          <StatusPill status="Sufficient" label="0" />
                         )}
                       </TableCell>
                       <TableCell>
@@ -701,7 +711,7 @@ export const BomPage: React.FC = () => {
         </Card>
       )}
 
-      <Dialog open={Boolean(completeTarget)} onClose={() => setCompleteTarget(null)} maxWidth="xs" fullWidth>
+      <Dialog open={Boolean(completeTarget)} onClose={() => { setCompleteTarget(null); setCompleteError(''); }} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700 }}>
           {t('bom.completeDialogTitle', { orderNo: completeTarget?.orderNo })}
         </DialogTitle>
@@ -721,14 +731,22 @@ export const BomPage: React.FC = () => {
                 type="number"
                 label={t('bom.completeDialogQty')}
                 value={completeQty}
-                onChange={(e) => setCompleteQty(Number(e.target.value))}
+                onChange={(e) => {
+                  setCompleteQty(Number(e.target.value));
+                  if (completeError) setCompleteError('');
+                }}
                 inputProps={{ min: 0.0001, step: 'any' }}
               />
+              {completeError && (
+                <Alert severity="error" role="alert">
+                  {completeError}
+                </Alert>
+              )}
             </Stack>
           )}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setCompleteTarget(null)} sx={{ textTransform: 'none' }}>
+          <Button onClick={() => { setCompleteTarget(null); setCompleteError(''); }} sx={{ textTransform: 'none' }}>
             {t('bom.cancelDialog')}
           </Button>
           <Button variant="contained" color="success" onClick={handleConfirmComplete} sx={{ textTransform: 'none', fontWeight: 700 }}>

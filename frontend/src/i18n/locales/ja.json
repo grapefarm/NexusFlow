@@ -21,11 +21,16 @@
   },
   "login": {
     "subtitle": "企業業務・スマート製造ポータル",
+    "welcome": "NexusFlow へようこそ",
     "username": "ユーザー名",
     "password": "パスワード",
     "signIn": "ログイン",
     "signingIn": "ログイン中...",
-    "demoDivider": "デモアカウント（ワンクリック切替）",
+    "demoDivider": "デモ環境",
+    "demoSectionTitle": "デモアカウント",
+    "demoAdminName": "システム管理者",
+    "demoFillAdmin": "デモ管理者を入力",
+    "demoHint": "クリックすると demo.admin の認証情報を入力します（自動送信はされません）。",
     "demoAdmin": "管理者 (全権限)",
     "demoPlanner": "生産計画 (BOM・製造指図)",
     "demoFinance": "経理 (元帳・Excel出力)"
@@ -163,7 +168,12 @@
     "action": "操作",
     "entity": "エンティティ",
     "oldValues": "変更前 (Old)",
-    "newValues": "変更後 (New)"
+    "newValues": "変更後 (New)",
+    "actions": {
+      "Added": "追加",
+      "Modified": "変更",
+      "Deleted": "削除"
+    }
   },
   "rbac": {
     "title": "ロール・メニュー権限マトリクス",
@@ -209,5 +219,58 @@
     "colSources": "所要元",
     "sourceWo": "指図 {{orderNo}}: {{qty}}",
     "sourceParent": "半製品 {{parentCode}} 不足由来: {{qty}}"
+  },
+  "status": {
+    "Planned": "計画済",
+    "Released": "発行済",
+    "InProgress": "製造中",
+    "Completed": "完了",
+    "Closed": "完了締め",
+    "Cancelled": "取消済",
+    "OPENING": "期首残高",
+    "ISSUE": "資材払出",
+    "FG_RECEIPT": "完成入庫",
+    "Finished": "完成品",
+    "SubAssembly": "半製品",
+    "RawMaterial": "原材料",
+    "Added": "追加",
+    "Modified": "変更",
+    "Deleted": "削除",
+    "Shortage": "不足",
+    "Sufficient": "充足",
+    "AutoPosted": "自動転記"
+  },
+  "confirm": {
+    "cancel": "キャンセル",
+    "confirm": "確定",
+    "cancelWoTitle": "製造指図 {{woNo}} を取り消しますか？",
+    "cancelWoDesc": "ステータスを「計画済 / 発行済」から「取消済」へ変更します。この操作は元に戻せません。（未払出の計画済・発行済指図のみ取消可能です。）",
+    "cancelWoConfirm": "指図を取り消す",
+    "closeWoTitle": "製造指図 {{woNo}} を完了締めしますか？",
+    "closeWoDesc": "ステータスを「完了締め」に変更します。完了締め後は再開や変更ができません。",
+    "closeWoConfirm": "完了締めする",
+    "issueWoTitle": "製造指図 {{woNo}} の資材を払い出しますか？",
+    "issueWoDesc": "在庫から所要資材を引き落とし、仕掛品 (WIP) 仕訳を自動計上します。払出後の取消・逆仕訳はできません。",
+    "issueWoConfirm": "資材を払い出す",
+    "completeWoTitle": "製造指図 {{woNo}} を完成入庫しますか？",
+    "completeWoDesc": "完成品入庫（+{{qty}}）を記録し、製品仕訳を自動計上します。入庫後の取消・逆仕訳はできません。",
+    "completeWoConfirm": "完成入庫する"
+  },
+  "toast": {
+    "woCreated": "製造指図 {{woNo}} を作成しました。",
+    "woReleased": "製造指図 {{woNo}} を発行しました。",
+    "woCancelled": "製造指図 {{woNo}} を取り消しました。",
+    "woClosed": "製造指図 {{woNo}} を完了締めしました。",
+    "woIssued": "製造指図 {{woNo}} の資材を払い出しました。",
+    "woCompleted": "製造指図 {{woNo}} を完成入庫しました。",
+    "rbacUpdated": "権限を更新しました。",
+    "excelExported": "総勘定元帳を Excel 出力しました。",
+    "close": "通知を閉じる"
+  },
+  "empty": {
+    "noData": "データがありません",
+    "noWorkOrders": "製造指図はまだありません",
+    "noAuditLogs": "監査ログはまだありません",
+    "noInventory": "在庫品目が見つかりません"
   }
 }
