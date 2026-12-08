@@ -89,15 +89,17 @@ export const OnboardingQuestCard: React.FC = () => {
           </Box>
 
           <Stack direction="row" spacing={0.5} alignItems="center">
-            <Button
-              size="small"
-              variant="text"
-              startIcon={<RestartAltIcon fontSize="small" />}
-              onClick={resetProgress}
-              sx={{ color: 'text.secondary' }}
-            >
-              {t('onboarding.resetBtn')}
-            </Button>
+            {!isAllCompleted && (
+              <Button
+                size="small"
+                variant="text"
+                startIcon={<RestartAltIcon fontSize="small" />}
+                onClick={resetProgress}
+                sx={{ color: 'text.secondary' }}
+              >
+                {t('onboarding.resetBtn')}
+              </Button>
+            )}
             <Tooltip title={collapsed ? t('onboarding.expand') : t('onboarding.collapse')}>
               <IconButton size="small" onClick={toggleCollapsed} aria-label={collapsed ? t('onboarding.expand') : t('onboarding.collapse')}>
                 {collapsed ? <ExpandMoreIcon fontSize="small" /> : <ExpandLessIcon fontSize="small" />}
@@ -114,6 +116,7 @@ export const OnboardingQuestCard: React.FC = () => {
         <LinearProgress
           variant="determinate"
           value={progressPct}
+          aria-label={t('onboarding.progressAria', { done: completedCount, total: totalCount })}
           sx={{
             mt: 1.5,
             height: 6,

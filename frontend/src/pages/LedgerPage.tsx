@@ -35,14 +35,27 @@ import { getApiErrorMessage } from '../utils/errorHandling';
 import type { LedgerAccountOption, LedgerReport, LedgerRow } from '../types/portal';
 import { formatCurrency, formatDate, formatNumber } from '../utils/formatters';
 
+export const getCurrentMonthRange = (now = new Date()): { dateFrom: string; dateTo: string } => {
+  const formatLocalYmd = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return { dateFrom: formatLocalYmd(start), dateTo: formatLocalYmd(end) };
+};
+
 export const LedgerPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const [initialRange] = useState(() => getCurrentMonthRange());
   const [accounts, setAccounts] = useState<LedgerAccountOption[]>([]);
   const [accountFrom, setAccountFrom] = useState('1102');
   const [accountTo, setAccountTo] = useState('6201');
-  const [dateFrom, setDateFrom] = useState('2026-11-01');
-  const [dateTo, setDateTo] = useState('2026-11-30');
+  const [dateFrom, setDateFrom] = useState(initialRange.dateFrom);
+  const [dateTo, setDateTo] = useState(initialRange.dateTo);
   const [includeForeign, setIncludeForeign] = useState(true);
   const [report, setReport] = useState<LedgerReport | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);

@@ -29,6 +29,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ViewCompactIcon from '@mui/icons-material/ViewCompact';
 import ViewAgendaIcon from '@mui/icons-material/ViewAgenda';
+import ChecklistRtlIcon from '@mui/icons-material/ChecklistRtl';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
@@ -71,6 +72,7 @@ export const AppLayout: React.FC = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const isCompactTopBar = useMediaQuery('(max-width: 1000px)');
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -257,20 +259,43 @@ export const AppLayout: React.FC = () => {
               </Typography>
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
               {hasQuestAccess && dismissed && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={() => {
-                    reopen();
-                    if (location.pathname !== '/') {
-                      navigate('/');
-                    }
-                  }}
-                >
-                  {t('onboarding.openEntry')}
-                </Button>
+                isCompactTopBar ? (
+                  <Tooltip title={t('onboarding.openEntry')}>
+                    <IconButton
+                      size="small"
+                      aria-label={t('onboarding.openEntry')}
+                      onClick={() => {
+                        reopen();
+                        if (location.pathname !== '/') {
+                          navigate('/');
+                        }
+                      }}
+                      sx={{
+                        border: (th) => `1px solid ${th.palette.neutral[300]}`,
+                        borderRadius: `${tokens.radius.md}px`,
+                      }}
+                    >
+                      <ChecklistRtlIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                ) : (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<ChecklistRtlIcon fontSize="small" />}
+                    onClick={() => {
+                      reopen();
+                      if (location.pathname !== '/') {
+                        navigate('/');
+                      }
+                    }}
+                    sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                  >
+                    {t('onboarding.openEntry')}
+                  </Button>
+                )
               )}
               <LanguageSwitcher />
               <Tooltip
@@ -308,7 +333,16 @@ export const AppLayout: React.FC = () => {
                   border: (th) => `1px solid ${th.palette.neutral[200]}`,
                 }}
               />
-              <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary', display: { xs: 'none', sm: 'block' } }}>
+              <Typography
+                variant="body2"
+                noWrap
+                sx={{
+                  fontWeight: 500,
+                  color: 'text.primary',
+                  display: { xs: 'none', sm: 'block' },
+                  maxWidth: { sm: 160, md: 220 },
+                }}
+              >
                 {user?.displayName}
               </Typography>
               <Tooltip title={t('common.signOut')}>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Box,
   Button,
@@ -10,6 +10,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
@@ -47,6 +48,7 @@ export const DashboardPage: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [summaryError, setSummaryError] = useState(false);
   const [woCounts, setWoCounts] = useState<WorkOrderStatusCounts>({
     Planned: 0,
     Released: 0,
@@ -55,81 +57,86 @@ export const DashboardPage: React.FC = () => {
   const [shortageCount, setShortageCount] = useState<number | null>(null);
   const [shortageError, setShortageError] = useState(false);
 
+  const username = user?.username;
   const hasBomExplorer = Boolean(user?.allowedMenus.some((m) => m.code === 'BOM_EXPLORER'));
 
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
+  const loadDashboard = useCallback(async (isActiveRef?: { current: boolean }) => {
+    if (!username) return;
     setLoading(true);
+    setSummaryError(false);
     setShortageError(false);
 
-    const loadDashboard = async () => {
-      try {
-        const summaryPromise = api.get<DashboardSummary>('/dashboard/summary');
-        const workOrdersPromise = hasBomExplorer
-          ? api.get<WorkOrder[]>('/bom/work-orders')
-          : Promise.resolve(null);
+    try {
+      const summaryPromise = api.get<DashboardSummary>('/dashboard/summary');
+      const workOrdersPromise = hasBomExplorer
+        ? api.get<WorkOrder[]>('/bom/work-orders')
+        : Promise.resolve(null);
 
-        const [summaryRes, woRes] = await Promise.all([summaryPromise, workOrdersPromise]);
-        if (!active) return;
+      const [summaryRes, woRes] = await Promise.all([summaryPromise, workOrdersPromise]);
+      if (isActiveRef && !isActiveRef.current) return;
 
-        setSummary(summaryRes.data);
+      setSummary(summaryRes.data);
 
-        if (hasBomExplorer && woRes) {
-          const orders = woRes.data;
-          const counts: WorkOrderStatusCounts = { Planned: 0, Released: 0, InProgress: 0 };
-          const activeIds: number[] = [];
+      if (hasBomExplorer && woRes) {
+        const orders = woRes.data;
+        const counts: WorkOrderStatusCounts = { Planned: 0, Released: 0, InProgress: 0 };
+        const activeIds: number[] = [];
 
-          for (const wo of orders) {
-            if (wo.status === 'Planned') {
-              counts.Planned += 1;
-              activeIds.push(wo.id);
-            } else if (wo.status === 'Released') {
-              counts.Released += 1;
-              activeIds.push(wo.id);
-            } else if (wo.status === 'InProgress') {
-              counts.InProgress += 1;
-              activeIds.push(wo.id);
-            }
+        for (const wo of orders) {
+          if (wo.status === 'Planned') {
+            counts.Planned += 1;
+            activeIds.push(wo.id);
+          } else if (wo.status === 'Released') {
+            counts.Released += 1;
+            activeIds.push(wo.id);
+          } else if (wo.status === 'InProgress') {
+            counts.InProgress += 1;
+            activeIds.push(wo.id);
           }
-          setWoCounts(counts);
+        }
+        setWoCounts(counts);
 
-          if (activeIds.length === 0) {
-            setShortageCount(0);
-          } else {
-            try {
-              const mrpRes = await api.post<MrpShortageResponse>(
-                '/mrp/shortage',
-                { workOrderIds: activeIds.slice(0, 50) },
-                { meta: { handled: true } }
-              );
-              if (active) {
-                setShortageCount(mrpRes.data.shortageItemCount);
-              }
-            } catch {
-              if (active) {
-                setShortageCount(null);
-                setShortageError(true);
-              }
-            }
-          }
+        if (activeIds.length === 0) {
+          setShortageCount(0);
         } else {
-          setShortageCount(null);
+          try {
+            const mrpRes = await api.post<MrpShortageResponse>(
+              '/mrp/shortage',
+              { workOrderIds: activeIds.slice(0, 50) },
+              { meta: { handled: true } }
+            );
+            if (!isActiveRef || isActiveRef.current) {
+              setShortageCount(mrpRes.data.shortageItemCount);
+            }
+          } catch {
+            if (!isActiveRef || isActiveRef.current) {
+              setShortageCount(null);
+              setShortageError(true);
+            }
+          }
         }
-      } catch {
-        // Handled by global API error interceptor
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
+      } else {
+        setShortageCount(null);
       }
-    };
+    } catch {
+      if (!isActiveRef || isActiveRef.current) {
+        setSummary(null);
+        setSummaryError(true);
+      }
+    } finally {
+      if (!isActiveRef || isActiveRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [username, hasBomExplorer]);
 
-    loadDashboard();
+  useEffect(() => {
+    const activeRef = { current: true };
+    loadDashboard(activeRef);
     return () => {
-      active = false;
+      activeRef.current = false;
     };
-  }, [user, hasBomExplorer]);
+  }, [loadDashboard]);
 
   const shortcutMenus = (user?.shortcutCodes || [])
     .map((code) => user?.allowedMenus.find((m) => m.code === code))
@@ -203,6 +210,12 @@ export const DashboardPage: React.FC = () => {
     hasBomExplorer ||
     summary?.ledgerEntries !== null ||
     summary?.auditEvents !== null;
+  const isAllZeroData =
+    Boolean(summary) &&
+    (summary?.activeWorkOrders ?? 0) === 0 &&
+    (shortageCount ?? 0) === 0 &&
+    (summary?.ledgerEntries ?? 0) === 0 &&
+    (summary?.auditEvents ?? 0) === 0;
 
   return (
     <Stack spacing={3}>
@@ -220,8 +233,20 @@ export const DashboardPage: React.FC = () => {
           <CardSkeleton lines={2} />
           <CardSkeleton lines={2} />
         </PageGrid>
-      ) : !summary || !hasAnyKpi ? (
-        <Card>
+      ) : summaryError ? (
+        <Card data-testid="dashboard-error-state">
+          <CardContent>
+            <EmptyState
+              icon={<ErrorOutlineIcon sx={{ color: 'semantic.danger.text' }} />}
+              title={t('dashboard.errorTitle')}
+              description={t('dashboard.errorDesc')}
+              actionLabel={t('dashboard.retry')}
+              onAction={() => loadDashboard()}
+            />
+          </CardContent>
+        </Card>
+      ) : !summary || !hasAnyKpi || isAllZeroData ? (
+        <Card data-testid="dashboard-empty-state">
           <CardContent>
             <EmptyState
               title={t('empty.workOrdersTitle')}

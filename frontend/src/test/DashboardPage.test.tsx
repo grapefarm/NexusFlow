@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material';
@@ -127,5 +128,28 @@ describe('DashboardPage KPI & RBAC', () => {
     });
     expect(screen.queryByTestId('onboarding-quest-card')).not.toBeInTheDocument();
     expect(screen.queryByTestId('kpi-shortage-card')).not.toBeInTheDocument();
+  });
+
+  it('shows error state with retry button when /dashboard/summary fails and empty state when all KPIs are 0', async () => {
+    server.use(
+      http.get('/api/dashboard/summary', () => HttpResponse.json({ message: 'Server error' }, { status: 500 })),
+      http.get('/api/bom/work-orders', () => HttpResponse.json([]))
+    );
+
+    const user = userEvent.setup();
+    await renderDashboard('ADMIN', ['DASHBOARD', 'BOM_EXPLORER', 'LEDGER_REPORT', 'AUDIT_LOGS']);
+
+    expect(await screen.findByTestId('dashboard-error-state')).toBeInTheDocument();
+    expect(screen.queryByTestId('dashboard-empty-state')).not.toBeInTheDocument();
+
+    // Retry recovers into genuine zero-data empty state
+    server.use(
+      http.get('/api/dashboard/summary', () =>
+        HttpResponse.json({ finishedItems: 2, activeWorkOrders: 0, ledgerEntries: 0, auditEvents: 0 })
+      )
+    );
+
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByTestId('dashboard-empty-state')).toBeInTheDocument();
   });
 });

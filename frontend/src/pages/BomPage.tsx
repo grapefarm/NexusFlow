@@ -104,6 +104,7 @@ export const BomPage: React.FC = () => {
   const mrpCardRef = useRef<HTMLDivElement | null>(null);
   const mrpAutoTriggeredRef = useRef(false);
   const [mrpHighlighted, setMrpHighlighted] = useState(false);
+  const [mrpAutoError, setMrpAutoError] = useState('');
   const [items, setItems] = useState<BomItem[]>([]);
   const [selectedItemId, setSelectedItemId] = useState<number>(0);
   const [plannedQty, setPlannedQty] = useState<number>(120);
@@ -324,11 +325,14 @@ export const BomPage: React.FC = () => {
     const ids = activeWorkOrders.map((w) => w.id).slice(0, 50);
     if (ids.length === 0) return;
     mrpAutoTriggeredRef.current = true;
+    setMrpAutoError('');
     setSelectedWoIds(ids);
     api
-      .post<MrpShortageResponse>('/mrp/shortage', { workOrderIds: ids })
+      .post<MrpShortageResponse>('/mrp/shortage', { workOrderIds: ids }, { meta: { handled: true } })
       .then((res) => setMrpResult(res.data))
-      .catch(() => {});
+      .catch((err: unknown) => {
+        setMrpAutoError(formatWorkOrderError(err));
+      });
   }, [location.hash, activeWorkOrders, mrpResult]);
 
   useEffect(() => {
@@ -655,6 +659,16 @@ export const BomPage: React.FC = () => {
           </Table>
         </CardContent>
       </Card>
+
+      {mrpAutoError && !mrpResult && (
+        <Card id="mrp" ref={mrpCardRef}>
+          <CardContent>
+            <Alert severity="error" role="alert">
+              {mrpAutoError}
+            </Alert>
+          </CardContent>
+        </Card>
+      )}
 
       {mrpResult && (
         <Card
