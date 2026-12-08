@@ -10,8 +10,8 @@ const RULES = [
   { name: 'hsl/hsla literal', regex: /\bhsla?\s*\(/gi },
   { name: 'fontFamily property', regex: /\bfontFamily\b/g },
   { name: 'monospace string literal', regex: /['"]monospace['"]/g },
-  { name: 'fontWeight 600 literal', regex: /\bfontWeight\s*:\s*['"]?600['"]?/g },
-  { name: '600 string literal', regex: /['"]600['"]/g },
+  { name: 'fontWeight 600 literal', regex: /\bfontWeight\s*[:=]\s*\{?\s*['"`]?600['"`]?\s*\}?/g },
+  { name: '600 string literal', regex: /['"`]600['"`]/g },
   { name: 'semibold literal', regex: /\bsemibold\b/gi },
 ];
 

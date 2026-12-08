@@ -139,19 +139,19 @@ export const createNexusTheme = ({ density, locale }: CreateNexusThemeParams) =>
           fontWeight: tokens.typography.scale.subtitle1.weight,
         },
         h4: {
-          fontSize: 15,
-          lineHeight: '22px',
-          fontWeight: 500,
+          fontSize: tokens.typography.scale.h4.size,
+          lineHeight: `${tokens.typography.scale.h4.lineHeight}px`,
+          fontWeight: tokens.typography.scale.h4.weight,
         },
         h5: {
-          fontSize: 14,
-          lineHeight: '20px',
-          fontWeight: 500,
+          fontSize: tokens.typography.scale.h5.size,
+          lineHeight: `${tokens.typography.scale.h5.lineHeight}px`,
+          fontWeight: tokens.typography.scale.h5.weight,
         },
         h6: {
-          fontSize: 13,
-          lineHeight: '18px',
-          fontWeight: 500,
+          fontSize: tokens.typography.scale.h6.size,
+          lineHeight: `${tokens.typography.scale.h6.lineHeight}px`,
+          fontWeight: tokens.typography.scale.h6.weight,
         },
         body1: {
           fontSize: tokens.typography.scale.body1.size,
@@ -173,7 +173,7 @@ export const createNexusTheme = ({ density, locale }: CreateNexusThemeParams) =>
           textTransform: tokens.typography.scale.button.textTransform,
         },
         numeric: {
-          fontVariantNumeric: 'tabular-nums zero',
+          fontVariantNumeric: 'tabular-nums slashed-zero',
         },
         code: {
           fontFamily: tokens.typography.monoStack,

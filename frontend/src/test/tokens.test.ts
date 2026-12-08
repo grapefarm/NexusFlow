@@ -7,7 +7,7 @@ const jsonPath = path.resolve(process.cwd(), '../docs/design-tokens.json');
 const designTokens = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
 
 describe('design tokens single source of truth', () => {
-  it('matches docs/design-tokens.json colors, spacing, radius, layout, density, and motion', () => {
+  it('matches docs/design-tokens.json colors, typography, spacing, radius, layout, density, and motion', () => {
     expect(tokens.color.neutral).toEqual(designTokens.color.neutral);
     expect(tokens.color.accent).toEqual(designTokens.color.accent);
 
@@ -24,20 +24,10 @@ describe('design tokens single source of truth', () => {
     expect(tokens.density).toEqual(designTokens.density);
     expect(tokens.motion.duration).toEqual(designTokens.motion.duration);
     expect(tokens.motion.easing.standard).toBe(designTokens.motion.easing.standard);
-    expect(tokens.typography.numericFeatures).toBe(designTokens.typography.numericFeatures);
 
-    // Typography sizes & lineHeights match JSON; weights map 600 -> 500 and 650 -> 700 for 400/500/700 CJK fonts
-    expect(tokens.typography.scale.h1.size).toBe(designTokens.typography.scale.h1.size);
-    expect(tokens.typography.scale.h1.lineHeight).toBe(designTokens.typography.scale.h1.lineHeight);
-    expect(tokens.typography.scale.h2.size).toBe(designTokens.typography.scale.h2.size);
-    expect(tokens.typography.scale.h2.lineHeight).toBe(designTokens.typography.scale.h2.lineHeight);
-    expect(tokens.typography.scale.h3.size).toBe(designTokens.typography.scale.h3.size);
-    expect(tokens.typography.scale.h3.lineHeight).toBe(designTokens.typography.scale.h3.lineHeight);
-    expect(tokens.typography.scale.subtitle1.size).toBe(designTokens.typography.scale.subtitle1.size);
-    expect(tokens.typography.scale.subtitle1.lineHeight).toBe(designTokens.typography.scale.subtitle1.lineHeight);
-    expect(tokens.typography.scale.body1).toEqual(designTokens.typography.scale.body1);
-    expect(tokens.typography.scale.body2).toEqual(designTokens.typography.scale.body2);
-    expect(tokens.typography.scale.caption).toEqual(designTokens.typography.scale.caption);
-    expect(tokens.typography.scale.button.textTransform).toBe(designTokens.typography.scale.button.textTransform);
+    expect(tokens.typography.fontStack).toEqual(designTokens.typography.fontStack);
+    expect(tokens.typography.monoStack).toBe(designTokens.typography.monoStack);
+    expect(tokens.typography.numericFeatures).toBe(designTokens.typography.numericFeatures);
+    expect(tokens.typography.scale).toEqual(designTokens.typography.scale);
   });
 });
