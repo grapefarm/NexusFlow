@@ -183,8 +183,9 @@
     "allowedModules": "允許存取模組"
   },
   "errors": {
-    "INVALID_CREDENTIALS": "帳號或密碼錯誤，請使用下方任一 Demo 帳號登入。",
+    "INVALID_CREDENTIALS": "帳號或密碼錯誤，請確認後再試。",
     "UNAUTHORIZED": "請先登入或重新驗證身分。",
+    "NETWORK_ERROR": "無法連線到伺服器，請稍後再試。",
     "WO_INVALID_TRANSITION": "目前工單狀態不允許執行此狀態轉換。",
     "WO_ALREADY_FULLY_ISSUED": "此工單所需原料已全數發放完畢。",
     "WO_OVER_COMPLETION": "本次入庫數量超過剩餘未完工數量。",
@@ -270,6 +271,10 @@
   "empty": {
     "noData": "目前沒有資料",
     "noWorkOrders": "尚無製造工單",
+    "workOrdersTitle": "尚無製造工單",
+    "workOrdersDesc": "請從上方 BOM 展開區建立第一張製造工單。",
+    "mrpSufficientTitle": "所有物料皆充足",
+    "mrpSufficientDesc": "所選工單目前沒有任何缺料品項。",
     "noAuditLogs": "尚無審計追蹤事件",
     "noInventory": "查無庫存料件"
   }

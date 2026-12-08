@@ -67,7 +67,7 @@ export const DevUiShowcasePage: React.FC = () => {
                 Toast (max 3, dedup ×N, error sticky)
               </Typography>
               <Stack direction="row" flexWrap="wrap" gap={1}>
-                <Button size="small" variant="contained" color="success" onClick={() => toast.success(t('toast.workOrderCreated', { orderNo: 'WO-202612-0005' }))}>
+                <Button size="small" variant="contained" color="success" onClick={() => toast.success(t('toast.woCreated', { woNo: 'WO-202612-0005' }))}>
                   Success Toast
                 </Button>
                 <Button size="small" variant="contained" color="error" onClick={() => toast.error(t('errors.GL_COST_MISSING'))}>
@@ -94,8 +94,8 @@ export const DevUiShowcasePage: React.FC = () => {
                   variant="outlined"
                   onClick={async () => {
                     const ok = await confirm({
-                      title: t('confirm.issueTitle', { orderNo: 'WO-202612-0004' }),
-                      description: t('confirm.issueDescGeneric'),
+                      title: t('confirm.issueWoTitle', { woNo: 'WO-202612-0004' }),
+                      description: t('confirm.issueWoDesc'),
                       confirmLabel: t('bom.issue'),
                       tone: 'default',
                     });
@@ -110,8 +110,8 @@ export const DevUiShowcasePage: React.FC = () => {
                   color="error"
                   onClick={async () => {
                     const ok = await confirm({
-                      title: t('confirm.cancelTitle', { orderNo: 'WO-202612-0004' }),
-                      description: t('confirm.cancelDesc'),
+                      title: t('confirm.cancelWoTitle', { woNo: 'WO-202612-0004' }),
+                      description: t('confirm.cancelWoDesc'),
                       confirmLabel: t('bom.cancel'),
                       tone: 'danger',
                     });
@@ -169,8 +169,8 @@ export const DevUiShowcasePage: React.FC = () => {
           <Card>
             <CardContent>
               <EmptyState
-                title={t('empty.noData')}
-                description={t('empty.noWorkOrders')}
+                title={t('empty.mrpSufficientTitle')}
+                description={t('empty.mrpSufficientDesc')}
               />
             </CardContent>
           </Card>

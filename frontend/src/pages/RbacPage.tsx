@@ -27,12 +27,16 @@ export const RbacPage: React.FC = () => {
   const [menus, setMenus] = useState<MenuItemDto[]>([]);
 
   const loadData = async () => {
-    const [rRes, mRes] = await Promise.all([
-      api.get<RoleItem[]>('/rbac/roles'),
-      api.get<MenuItemDto[]>('/rbac/menus'),
-    ]);
-    setRoles(rRes.data);
-    setMenus(mRes.data);
+    try {
+      const [rRes, mRes] = await Promise.all([
+        api.get<RoleItem[]>('/rbac/roles'),
+        api.get<MenuItemDto[]>('/rbac/menus'),
+      ]);
+      setRoles(rRes.data);
+      setMenus(mRes.data);
+    } catch {
+      // Handled by global API error interceptor
+    }
   };
 
   useEffect(() => {
@@ -46,7 +50,7 @@ export const RbacPage: React.FC = () => {
       : [...role.allowedMenuCodes, menuCode];
 
     try {
-      await api.put(`/rbac/roles/${role.id}/menus`, { allowedMenuCodes: next });
+      await api.put(`/rbac/roles/${role.id}/menus`, { allowedMenuCodes: next }, { meta: { handled: true } });
       toast.success(t('toast.rbacUpdated'));
       await loadData();
       await refreshUser();

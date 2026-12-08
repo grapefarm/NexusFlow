@@ -40,6 +40,6 @@ describe('getApiErrorMessage', () => {
       getApiErrorMessage({ response: { data: { code: 'SOME_UNKNOWN_CODE' } } }, t)
     ).toBe(t('errors.UNKNOWN'));
 
-    expect(getApiErrorMessage(new Error('Network down'), t)).toBe(t('errors.UNKNOWN'));
+    expect(getApiErrorMessage(new Error('Network down'), t)).toBe(t('errors.NETWORK_ERROR'));
   });
 });

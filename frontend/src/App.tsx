@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider, useToast } from './components/feedback/ToastProvider';
 import { ConfirmProvider } from './components/feedback/ConfirmProvider';
-import { registerUnauthorizedHandler } from './services/api';
+import { registerApiErrorHandler, registerUnauthorizedHandler } from './services/api';
+import { getApiErrorMessage } from './utils/errorHandling';
 import { AppLayout } from './components/AppLayout';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -31,7 +32,13 @@ const SessionWatcher: React.FC = () => {
       logout();
       navigate('/login', { replace: true });
     });
-    return () => registerUnauthorizedHandler(null);
+    registerApiErrorHandler((err) => {
+      toast.error(getApiErrorMessage(err, t));
+    });
+    return () => {
+      registerUnauthorizedHandler(null);
+      registerApiErrorHandler(null);
+    };
   }, [logout, navigate, t, toast]);
 
   return null;

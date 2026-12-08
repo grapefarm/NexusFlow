@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, IconButton, Stack } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import { useTranslation } from 'react-i18next';
 
 export type ToastSeverity = 'success' | 'error' | 'warning' | 'info';
 
@@ -33,6 +34,7 @@ const ToastContext = createContext<ToastContextValue>({
 });
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useTranslation();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextIdRef = useRef(1);
   const timersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
@@ -142,7 +144,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               <IconButton
                 size="small"
                 color="inherit"
-                aria-label="close"
+                aria-label={t('toast.close')}
                 onClick={() => dismiss(item.id)}
               >
                 <CloseIcon fontSize="small" />

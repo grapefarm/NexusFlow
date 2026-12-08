@@ -22,7 +22,7 @@ export const AuditPage: React.FC = () => {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
 
   useEffect(() => {
-    api.get<AuditLogItem[]>('/audit-logs?limit=100').then((res) => setLogs(res.data));
+    api.get<AuditLogItem[]>('/audit-logs?limit=100').then((res) => setLogs(res.data)).catch(() => {});
   }, []);
 
   return (

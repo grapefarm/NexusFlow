@@ -27,13 +27,17 @@ export const InventoryPage: React.FC = () => {
   const [transactions, setTransactions] = useState<InventoryTransactionItem[]>([]);
 
   useEffect(() => {
-    api.get<InventoryBalanceItem[]>('/inventory/balances').then((res) => setBalances(res.data));
+    api.get<InventoryBalanceItem[]>('/inventory/balances').then((res) => setBalances(res.data)).catch(() => {});
   }, []);
 
   const handleSelectItem = async (item: InventoryBalanceItem) => {
     setSelectedItem(item);
-    const { data } = await api.get<InventoryTransactionItem[]>(`/inventory/items/${item.itemId}/transactions`);
-    setTransactions(data);
+    try {
+      const { data } = await api.get<InventoryTransactionItem[]>(`/inventory/items/${item.itemId}/transactions`);
+      setTransactions(data);
+    } catch {
+      setTransactions([]);
+    }
   };
 
   return (

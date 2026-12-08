@@ -183,8 +183,9 @@
     "allowedModules": "許可モジュール"
   },
   "errors": {
-    "INVALID_CREDENTIALS": "ユーザー名またはパスワードが正しくありません。下のデモアカウントをご利用ください。",
+    "INVALID_CREDENTIALS": "ユーザー名またはパスワードが正しくありません。確認してもう一度お試しください。",
     "UNAUTHORIZED": "認証が必要です。再度ログインしてください。",
+    "NETWORK_ERROR": "サーバーに接続できません。しばらくしてからもう一度お試しください。",
     "WO_INVALID_TRANSITION": "現在のステータスからはこの状態遷移を実行できません。",
     "WO_ALREADY_FULLY_ISSUED": "この製造指図の所要資材はすでに全量払出済みです。",
     "WO_OVER_COMPLETION": "入庫数量が未完了残数を超えています。",
@@ -270,6 +271,10 @@
   "empty": {
     "noData": "データがありません",
     "noWorkOrders": "製造指図はまだありません",
+    "workOrdersTitle": "製造指図はまだありません",
+    "workOrdersDesc": "上のBOM展開エリアから新しい製造指図を作成してください。",
+    "mrpSufficientTitle": "すべての資材が充足しています",
+    "mrpSufficientDesc": "選択された製造指図に不足品目はありません。",
     "noAuditLogs": "監査ログはまだありません",
     "noInventory": "在庫品目が見つかりません"
   }

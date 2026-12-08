@@ -33,7 +33,7 @@ export const DashboardPage: React.FC = () => {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
 
   useEffect(() => {
-    api.get<DashboardSummary>('/dashboard/summary').then((res) => setSummary(res.data));
+    api.get<DashboardSummary>('/dashboard/summary').then((res) => setSummary(res.data)).catch(() => {});
   }, []);
 
   const shortcutMenus = (user?.shortcutCodes || [])
@@ -46,8 +46,12 @@ export const DashboardPage: React.FC = () => {
     const target = index + delta;
     if (target < 0 || target >= next.length) return;
     [next[index], next[target]] = [next[target], next[index]];
-    await api.put('/dashboard/shortcuts', { menuCodes: next });
-    await refreshUser();
+    try {
+      await api.put('/dashboard/shortcuts', { menuCodes: next });
+      await refreshUser();
+    } catch {
+      // Handled by global API error interceptor
+    }
   };
 
   const kpis = [

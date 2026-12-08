@@ -50,7 +50,7 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText(/password/i), 'wrong');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/invalid credentials/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/invalid username or password/i);
     expect(screen.queryByTestId('dashboard-home')).not.toBeInTheDocument();
   });
 

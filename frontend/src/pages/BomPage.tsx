@@ -113,45 +113,60 @@ export const BomPage: React.FC = () => {
 
   const loadExplosion = useCallback(async (itemId: number, qty: number) => {
     if (!itemId) return;
-    const [expRes, costRes] = await Promise.all([
-      api.get<BomExplosionResponse>(`/bom/explode/${itemId}?qty=${qty}`),
-      api.get<BomItemStandardCost>(`/bom/items/${itemId}/standard-cost`),
-    ]);
-    setExplosion(expRes.data);
-    setStandardCostInfo(costRes.data);
+    try {
+      const [expRes, costRes] = await Promise.all([
+        api.get<BomExplosionResponse>(`/bom/explode/${itemId}?qty=${qty}`),
+        api.get<BomItemStandardCost>(`/bom/items/${itemId}/standard-cost`),
+      ]);
+      setExplosion(expRes.data);
+      setStandardCostInfo(costRes.data);
+    } catch {
+      // Handled by global API error interceptor
+    }
   }, []);
 
   const loadWorkOrders = useCallback(async () => {
-    const { data } = await api.get<WorkOrder[]>('/bom/work-orders');
-    setWorkOrders(data);
-    const activeIds = new Set(
-      data
-        .filter((w) => w.status === 'Planned' || w.status === 'Released' || w.status === 'InProgress')
-        .map((w) => w.id)
-    );
-    setSelectedWoIds((prev) => prev.filter((id) => activeIds.has(id)));
+    try {
+      const { data } = await api.get<WorkOrder[]>('/bom/work-orders');
+      setWorkOrders(data);
+      const activeIds = new Set(
+        data
+          .filter((w) => w.status === 'Planned' || w.status === 'Released' || w.status === 'InProgress')
+          .map((w) => w.id)
+      );
+      setSelectedWoIds((prev) => prev.filter((id) => activeIds.has(id)));
+    } catch {
+      // Handled by global API error interceptor
+    }
   }, []);
 
   useEffect(() => {
-    api.get<BomItem[]>('/bom/items').then((res) => {
-      setItems(res.data);
-      if (res.data.length > 0) {
-        setSelectedItemId(res.data[0].id);
-        loadExplosion(res.data[0].id, 120);
-      }
-    });
+    api
+      .get<BomItem[]>('/bom/items')
+      .then((res) => {
+        setItems(res.data);
+        if (res.data.length > 0) {
+          setSelectedItemId(res.data[0].id);
+          loadExplosion(res.data[0].id, 120);
+        }
+      })
+      .catch(() => {});
     loadWorkOrders();
   }, [loadExplosion, loadWorkOrders]);
 
   const handleCreateWorkOrder = async () => {
     if (!selectedItemId || plannedQty <= 0) return;
     try {
-      const { data } = await api.post<WorkOrder>('/bom/work-orders', {
-        bomItemId: selectedItemId,
-        plannedQty,
-        plannedDate: new Date().toISOString().slice(0, 10),
-        notes,
-      });
+      const { data } = await api.post<WorkOrder>(
+        '/bom/work-orders',
+        {
+          bomItemId: selectedItemId,
+          plannedQty,
+          plannedDate: new Date().toISOString().slice(0, 10),
+          notes,
+        },
+        { meta: { handled: true } }
+      );
       toast.success(t('toast.woCreated', { woNo: data.orderNo }));
       await loadWorkOrders();
     } catch (err: unknown) {
@@ -199,7 +214,7 @@ export const BomPage: React.FC = () => {
     }
 
     try {
-      await api.patch(`/bom/work-orders/${wo.id}/${action}`);
+      await api.patch(`/bom/work-orders/${wo.id}/${action}`, undefined, { meta: { handled: true } });
       const toastKey =
         action === 'release' ? 'toast.woReleased' : action === 'cancel' ? 'toast.woCancelled' : 'toast.woClosed';
       toast.success(t(toastKey, { woNo: wo.orderNo }));
@@ -219,7 +234,7 @@ export const BomPage: React.FC = () => {
     if (!ok) return;
 
     try {
-      await api.post(`/bom/work-orders/${wo.id}/issue`);
+      await api.post(`/bom/work-orders/${wo.id}/issue`, undefined, { meta: { handled: true } });
       toast.success(t('toast.woIssued', { woNo: wo.orderNo }));
       await loadWorkOrders();
     } catch (err: unknown) {
@@ -245,7 +260,11 @@ export const BomPage: React.FC = () => {
     if (!ok) return;
 
     try {
-      await api.post(`/bom/work-orders/${completeTarget.id}/complete`, { qty: completeQty });
+      await api.post(
+        `/bom/work-orders/${completeTarget.id}/complete`,
+        { qty: completeQty },
+        { meta: { handled: true } }
+      );
       const completedOrderNo = completeTarget.orderNo;
       setCompleteTarget(null);
       setCompleteError('');
@@ -274,9 +293,11 @@ export const BomPage: React.FC = () => {
 
   const handleCalculateMrp = async () => {
     try {
-      const { data } = await api.post<MrpShortageResponse>('/mrp/shortage', {
-        workOrderIds: selectedWoIds,
-      });
+      const { data } = await api.post<MrpShortageResponse>(
+        '/mrp/shortage',
+        { workOrderIds: selectedWoIds },
+        { meta: { handled: true } }
+      );
       setMrpResult(data);
     } catch (err: unknown) {
       toast.error(formatWorkOrderError(err));

@@ -8,6 +8,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { TableSkeleton } from '../feedback/TableSkeleton';
 import { EmptyState } from './EmptyState';
 
@@ -42,14 +43,16 @@ export function DataTable<T>({
   rowKey,
   loading = false,
   skeletonRows = 5,
-  emptyTitle = 'No records found',
+  emptyTitle,
   emptyDescription,
   emptyActionLabel,
   onEmptyAction,
   maxHeight,
   onRowClick,
 }: DataTableProps<T>) {
+  const { t } = useTranslation();
   const showEmpty = !loading && rows.length === 0;
+  const resolvedEmptyTitle = emptyTitle ?? t('empty.noData');
 
   return (
     <TableContainer
@@ -84,7 +87,7 @@ export function DataTable<T>({
             <TableRow>
               <TableCell colSpan={columns.length} sx={{ p: 0, borderBottom: 'none' }}>
                 <EmptyState
-                  title={emptyTitle}
+                  title={resolvedEmptyTitle}
                   description={emptyDescription}
                   actionLabel={emptyActionLabel}
                   onAction={onEmptyAction}

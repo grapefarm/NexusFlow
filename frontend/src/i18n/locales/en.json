@@ -183,8 +183,9 @@
     "allowedModules": "Allowed Modules"
   },
   "errors": {
-    "INVALID_CREDENTIALS": "Invalid credentials. Please use one of the demo accounts below.",
+    "INVALID_CREDENTIALS": "Invalid username or password. Please check your credentials and try again.",
     "UNAUTHORIZED": "Authentication required. Please sign in again.",
+    "NETWORK_ERROR": "Unable to connect to the server. Please try again later.",
     "WO_INVALID_TRANSITION": "Work order status transition is not allowed from its current state.",
     "WO_ALREADY_FULLY_ISSUED": "All required materials for this work order have already been issued.",
     "WO_OVER_COMPLETION": "Completion quantity exceeds the remaining planned quantity.",
@@ -270,6 +271,10 @@
   "empty": {
     "noData": "No data available",
     "noWorkOrders": "No work orders yet",
+    "workOrdersTitle": "No work orders yet",
+    "workOrdersDesc": "Create a work order from the BOM planner above to get started.",
+    "mrpSufficientTitle": "All materials sufficient",
+    "mrpSufficientDesc": "No material shortages found for the selected work orders.",
     "noAuditLogs": "No audit trail events recorded",
     "noInventory": "No inventory items found"
   }

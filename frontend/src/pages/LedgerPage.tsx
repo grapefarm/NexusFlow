@@ -48,13 +48,17 @@ export const LedgerPage: React.FC = () => {
 
   const runQuery = useCallback(async () => {
     try {
-      const { data } = await api.post<LedgerReport>('/ledger/query', {
-        accountFrom,
-        accountTo,
-        dateFrom,
-        dateTo,
-        includeForeignCurrency: includeForeign,
-      });
+      const { data } = await api.post<LedgerReport>(
+        '/ledger/query',
+        {
+          accountFrom,
+          accountTo,
+          dateFrom,
+          dateTo,
+          includeForeignCurrency: includeForeign,
+        },
+        { meta: { handled: true } }
+      );
       setReport(data);
       setSelectedIdx(null);
     } catch (err: unknown) {
@@ -63,7 +67,7 @@ export const LedgerPage: React.FC = () => {
   }, [accountFrom, accountTo, dateFrom, dateTo, includeForeign, i18n.language, toast, t]);
 
   useEffect(() => {
-    api.get<LedgerAccountOption[]>('/ledger/accounts').then((res) => setAccounts(res.data));
+    api.get<LedgerAccountOption[]>('/ledger/accounts').then((res) => setAccounts(res.data)).catch(() => {});
     runQuery();
   }, [runQuery]);
 
@@ -72,7 +76,7 @@ export const LedgerPage: React.FC = () => {
       const res = await api.post(
         '/ledger/export',
         { accountFrom, accountTo, dateFrom, dateTo, includeForeignCurrency: includeForeign },
-        { responseType: 'blob' }
+        { responseType: 'blob', meta: { handled: true } }
       );
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const a = document.createElement('a');

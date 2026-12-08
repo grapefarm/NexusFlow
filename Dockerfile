@@ -1,6 +1,6 @@
 # Stage 1: Build React SPA (uses default baseURL '/api' for same-origin serving)
 FROM node:24-alpine AS web-build
-ARG VITE_DEMO_MODE=true
+ARG VITE_DEMO_MODE=false
 ENV VITE_DEMO_MODE=${VITE_DEMO_MODE}
 WORKDIR /web
 COPY frontend/package*.json ./
