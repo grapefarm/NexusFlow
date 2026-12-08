@@ -8,7 +8,7 @@ on:
 
 jobs:
   backend:
-    name: Backend (.NET 8 + PostgreSQL)
+    name: Backend (.NET 10 + PostgreSQL)
     runs-on: ubuntu-latest
     defaults:
       run:

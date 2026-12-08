@@ -19,6 +19,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -r
 WORKDIR /app
 COPY --from=api-build /app/publish ./
 COPY --from=web-build /web/dist ./wwwroot
-RUN chmod 777 /app
 EXPOSE 8080
 ENTRYPOINT ["sh", "-c", "export ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8080} && exec dotnet NexusFlow.Api.dll"]
