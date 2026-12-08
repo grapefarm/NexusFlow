@@ -3,7 +3,12 @@
     "appName": "NexusFlow",
     "appSubtitle": "企業業務・スマート製造ポータル",
     "signOut": "ログアウト",
-    "language": "言語"
+    "language": "言語",
+    "density": "表示密度",
+    "densityCompact": "コンパクト",
+    "densityComfortable": "ゆったり",
+    "collapseSidebar": "サイドバーを折りたたむ",
+    "expandSidebar": "サイドバーを展開"
   },
   "menus": {
     "DASHBOARD": "業務ダッシュボード",

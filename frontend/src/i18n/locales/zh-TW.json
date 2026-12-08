@@ -3,7 +3,12 @@
     "appName": "NexusFlow",
     "appSubtitle": "企業營運與智慧製造中台",
     "signOut": "登出",
-    "language": "語言"
+    "language": "語言",
+    "density": "顯示密度",
+    "densityCompact": "緊湊",
+    "densityComfortable": "舒適",
+    "collapseSidebar": "收合側欄",
+    "expandSidebar": "展開側欄"
   },
   "menus": {
     "DASHBOARD": "營運總覽儀表板",

@@ -38,31 +38,31 @@ export const InventoryPage: React.FC = () => {
 
   return (
     <Stack spacing={2.5}>
-      <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+      <Card>
         <CardContent>
           <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} sx={{ mb: 2 }}>
             <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+              <Typography variant="subtitle1">
                 {t('inventory.title')}
               </Typography>
-              <Typography variant="caption" sx={{ color: '#64748b' }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                 {t('inventory.subtitle')}
               </Typography>
             </Box>
-            <Typography variant="caption" sx={{ color: '#64748b' }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {t('inventory.tipDrawer')}
             </Typography>
           </Stack>
 
-          <Table size="small">
+          <Table>
             <TableHead>
-              <TableRow sx={{ backgroundColor: '#f8fafc' }}>
-                <TableCell sx={{ fontWeight: 700 }}>{t('inventory.itemCode')}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t('inventory.itemName')}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t('inventory.itemType')}</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700 }}>{t('inventory.onHandQty')}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t('inventory.unit')}</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700 }}>{t('inventory.version')}</TableCell>
+              <TableRow>
+                <TableCell>{t('inventory.itemCode')}</TableCell>
+                <TableCell>{t('inventory.itemName')}</TableCell>
+                <TableCell>{t('inventory.itemType')}</TableCell>
+                <TableCell align="right">{t('inventory.onHandQty')}</TableCell>
+                <TableCell>{t('inventory.unit')}</TableCell>
+                <TableCell align="right">{t('inventory.version')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -74,10 +74,12 @@ export const InventoryPage: React.FC = () => {
                   onClick={() => handleSelectItem(row)}
                   sx={{ cursor: 'pointer' }}
                 >
-                  <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>
-                    {row.itemCode}
+                  <TableCell>
+                    <Typography variant="code" sx={{ fontWeight: 500, color: 'accent.600' }}>
+                      {row.itemCode}
+                    </Typography>
                   </TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>{row.itemName}</TableCell>
+                  <TableCell sx={{ fontWeight: 500 }}>{row.itemName}</TableCell>
                   <TableCell>
                     <Chip
                       size="small"
@@ -86,12 +88,16 @@ export const InventoryPage: React.FC = () => {
                       variant="outlined"
                     />
                   </TableCell>
-                  <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700, color: '#047857' }}>
-                    {formatNumber(row.onHandQty, i18n.language, 2)}
+                  <TableCell align="right">
+                    <Typography variant="numeric" sx={{ fontWeight: 500, color: 'semantic.success.text' }}>
+                      {formatNumber(row.onHandQty, i18n.language, 2)}
+                    </Typography>
                   </TableCell>
                   <TableCell>{row.unit}</TableCell>
-                  <TableCell align="right" sx={{ fontFamily: 'monospace', color: '#64748b' }}>
-                    v{row.version}
+                  <TableCell align="right">
+                    <Typography variant="numeric" sx={{ color: 'text.secondary' }}>
+                      v{row.version}
+                    </Typography>
                   </TableCell>
                 </TableRow>
               ))}
@@ -110,10 +116,10 @@ export const InventoryPage: React.FC = () => {
           <Stack spacing={2}>
             <Stack direction="row" justifyContent="space-between" alignItems="center">
               <Box>
-                <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                <Typography variant="subtitle1">
                   {t('inventory.drawerTitle', { code: selectedItem.itemCode })}
                 </Typography>
-                <Typography variant="caption" sx={{ color: '#64748b' }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                   {selectedItem.itemName} · {t('inventory.onHandQty')}: {formatNumber(selectedItem.onHandQty, i18n.language, 2)} {selectedItem.unit}
                 </Typography>
               </Box>
@@ -123,26 +129,28 @@ export const InventoryPage: React.FC = () => {
             </Stack>
 
             {transactions.length === 0 ? (
-              <Typography variant="body2" sx={{ color: '#64748b' }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                 {t('inventory.noTransactions')}
               </Typography>
             ) : (
-              <Table size="small">
+              <Table>
                 <TableHead>
-                  <TableRow sx={{ backgroundColor: '#f8fafc' }}>
-                    <TableCell sx={{ fontWeight: 700 }}>{t('inventory.txnDate')}</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>{t('inventory.txnType')}</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 700 }}>{t('inventory.qty')}</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 700 }}>{t('inventory.balanceAfter')}</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>{t('inventory.refNo')}</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>{t('inventory.createdBy')}</TableCell>
+                  <TableRow>
+                    <TableCell>{t('inventory.txnDate')}</TableCell>
+                    <TableCell>{t('inventory.txnType')}</TableCell>
+                    <TableCell align="right">{t('inventory.qty')}</TableCell>
+                    <TableCell align="right">{t('inventory.balanceAfter')}</TableCell>
+                    <TableCell>{t('inventory.refNo')}</TableCell>
+                    <TableCell>{t('inventory.createdBy')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {transactions.map((txn) => (
                     <TableRow key={txn.id}>
-                      <TableCell sx={{ fontFamily: 'monospace', whiteSpace: 'nowrap', fontSize: '0.75rem' }}>
-                        {formatDateTime(txn.txnDate, i18n.language)}
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                        <Typography variant="numeric" sx={{ fontSize: '0.75rem' }}>
+                          {formatDateTime(txn.txnDate, i18n.language)}
+                        </Typography>
                       </TableCell>
                       <TableCell>
                         <Chip
@@ -151,16 +159,24 @@ export const InventoryPage: React.FC = () => {
                           color={txn.qty >= 0 ? 'success' : 'warning'}
                         />
                       </TableCell>
-                      <TableCell
-                        align="right"
-                        sx={{ fontFamily: 'monospace', fontWeight: 700, color: txn.qty >= 0 ? '#047857' : '#dc2626' }}
-                      >
-                        {txn.qty > 0 ? `+${formatNumber(txn.qty, i18n.language, 2)}` : formatNumber(txn.qty, i18n.language, 2)}
+                      <TableCell align="right">
+                        <Typography
+                          variant="numeric"
+                          sx={{ fontWeight: 500, color: txn.qty >= 0 ? 'semantic.success.text' : 'semantic.danger.text' }}
+                        >
+                          {txn.qty > 0 ? `+${formatNumber(txn.qty, i18n.language, 2)}` : formatNumber(txn.qty, i18n.language, 2)}
+                        </Typography>
                       </TableCell>
-                      <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 600 }}>
-                        {formatNumber(txn.balanceAfter, i18n.language, 2)}
+                      <TableCell align="right">
+                        <Typography variant="numeric" sx={{ fontWeight: 500 }}>
+                          {formatNumber(txn.balanceAfter, i18n.language, 2)}
+                        </Typography>
                       </TableCell>
-                      <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>{txn.refNo}</TableCell>
+                      <TableCell>
+                        <Typography variant="code" sx={{ fontSize: '0.75rem' }}>
+                          {txn.refNo}
+                        </Typography>
+                      </TableCell>
                       <TableCell>{txn.createdBy}</TableCell>
                     </TableRow>
                   ))}

@@ -3,7 +3,12 @@
     "appName": "NexusFlow",
     "appSubtitle": "Operations & Manufacturing Portal",
     "signOut": "Sign out",
-    "language": "Language"
+    "language": "Language",
+    "density": "Density",
+    "densityCompact": "Compact",
+    "densityComfortable": "Comfortable",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar"
   },
   "menus": {
     "DASHBOARD": "Operations Dashboard",

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { I18nextProvider } from 'react-i18next';
+import { ThemeProvider } from '@mui/material';
 import i18n from '../i18n';
 import { LedgerPage } from '../pages/LedgerPage';
+import { createNexusTheme } from '../theme/createNexusTheme';
 import { server } from './setup';
 
 describe('LedgerPage auto-posted voucher rendering', () => {
@@ -74,9 +76,11 @@ describe('LedgerPage auto-posted voucher rendering', () => {
     );
 
     render(
-      <I18nextProvider i18n={i18n}>
-        <LedgerPage />
-      </I18nextProvider>
+      <ThemeProvider theme={createNexusTheme({ density: 'compact', locale: 'en' })}>
+        <I18nextProvider i18n={i18n}>
+          <LedgerPage />
+        </I18nextProvider>
+      </ThemeProvider>
     );
 
     expect(await screen.findByText('JV-202612-0001')).toBeInTheDocument();

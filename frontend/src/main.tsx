@@ -1,36 +1,32 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import ReactDOM from 'react-dom/client';
-import { CssBaseline, ThemeProvider, createTheme } from '@mui/material';
-import { enUS, jaJP, zhTW } from '@mui/material/locale';
+import { CssBaseline, ThemeProvider } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import '@fontsource-variable/inter';
+import '@fontsource/jetbrains-mono/latin-400.css';
+import '@fontsource/jetbrains-mono/latin-500.css';
+import '@fontsource/noto-sans-tc/400.css';
+import '@fontsource/noto-sans-tc/500.css';
+import '@fontsource/noto-sans-tc/700.css';
+import '@fontsource/noto-sans-jp/400.css';
+import '@fontsource/noto-sans-jp/500.css';
+import '@fontsource/noto-sans-jp/700.css';
 import './i18n';
 import App from './App';
-
-const getMuiLocale = (lang: string) => {
-  if (lang === 'zh-TW') return zhTW;
-  if (lang === 'ja') return jaJP;
-  return enUS;
-};
+import { DensityProvider, useDensity } from './context/DensityContext';
+import { createNexusTheme } from './theme/createNexusTheme';
 
 const ThemedApp: React.FC = () => {
   const { i18n } = useTranslation();
+  const { density } = useDensity();
+
+  useEffect(() => {
+    document.documentElement.lang = i18n.language || 'en';
+  }, [i18n.language]);
 
   const theme = useMemo(
-    () =>
-      createTheme(
-        {
-          palette: {
-            primary: { main: '#0284c7' },
-            success: { main: '#059669' },
-            background: { default: '#f8fafc' },
-          },
-          typography: {
-            fontFamily: '"Inter", "Noto Sans TC", "Noto Sans JP", "Segoe UI", system-ui, -apple-system, sans-serif',
-          },
-        },
-        getMuiLocale(i18n.language)
-      ),
-    [i18n.language]
+    () => createNexusTheme({ density, locale: i18n.language || 'en' }),
+    [density, i18n.language]
   );
 
   return (
@@ -43,6 +39,8 @@ const ThemedApp: React.FC = () => {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ThemedApp />
+    <DensityProvider>
+      <ThemedApp />
+    </DensityProvider>
   </React.StrictMode>
 );

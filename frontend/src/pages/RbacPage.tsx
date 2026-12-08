@@ -56,13 +56,13 @@ export const RbacPage: React.FC = () => {
   };
 
   return (
-    <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+    <Card>
       <CardContent>
         <Stack sx={{ mb: 2 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+          <Typography variant="subtitle1">
             {t('rbac.title')}
           </Typography>
-          <Typography variant="caption" sx={{ color: '#64748b' }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
             {t('rbac.subtitle')}
           </Typography>
         </Stack>
@@ -73,19 +73,19 @@ export const RbacPage: React.FC = () => {
           </Alert>
         )}
 
-        <Table size="small">
+        <Table>
           <TableHead>
-            <TableRow sx={{ backgroundColor: '#f8fafc' }}>
-              <TableCell sx={{ fontWeight: 700 }}>{t('rbac.role')}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t('rbac.description')}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t('rbac.allowedModules')}</TableCell>
+            <TableRow>
+              <TableCell>{t('rbac.role')}</TableCell>
+              <TableCell>{t('rbac.description')}</TableCell>
+              <TableCell>{t('rbac.allowedModules')}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {roles.map((role) => (
               <TableRow key={role.id}>
-                <TableCell sx={{ fontWeight: 700 }}>{role.name} ({role.code})</TableCell>
-                <TableCell sx={{ color: '#64748b' }}>{role.description}</TableCell>
+                <TableCell sx={{ fontWeight: 500 }}>{role.name} ({role.code})</TableCell>
+                <TableCell sx={{ color: 'text.secondary' }}>{role.description}</TableCell>
                 <TableCell>
                   <Stack direction="row" flexWrap="wrap" gap={1}>
                     {menus.map((m) => (

@@ -103,7 +103,7 @@ export const LedgerPage: React.FC = () => {
 
   return (
     <Stack spacing={2.5}>
-      <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+      <Card>
         <CardContent>
           <Stack direction="row" flexWrap="wrap" gap={2} alignItems="center">
             <TextField
@@ -160,35 +160,35 @@ export const LedgerPage: React.FC = () => {
               label={t('ledger.foreignCurrency')}
             />
 
-            <Button variant="contained" startIcon={<SearchIcon />} onClick={runQuery} sx={{ textTransform: 'none', fontWeight: 700 }}>
+            <Button variant="contained" startIcon={<SearchIcon />} onClick={runQuery}>
               {t('ledger.query')}
             </Button>
-            <Button variant="outlined" color="success" startIcon={<FileDownloadIcon />} onClick={handleExport} sx={{ textTransform: 'none', fontWeight: 700 }}>
+            <Button variant="outlined" color="success" startIcon={<FileDownloadIcon />} onClick={handleExport}>
               {t('ledger.exportExcel')}
             </Button>
           </Stack>
         </CardContent>
       </Card>
 
-      <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+      <Card>
         <CardContent>
           {report && (
             <Stack direction="row" spacing={1.5} sx={{ mb: 1.5 }} flexWrap="wrap">
               <Chip size="small" label={t('ledger.accountsVouchersChip', { accounts: report.totalAccounts, vouchers: report.totalDetailCount })} />
               <Chip size="small" label={t('ledger.totalDebitChip', { amount: formatNumber(report.totalLocalDebit, i18n.language) })} color="primary" variant="outlined" />
               <Chip size="small" label={t('ledger.totalCreditChip', { amount: formatNumber(report.totalLocalCredit, i18n.language) })} color="success" variant="outlined" />
-              <Typography variant="caption" sx={{ color: '#64748b', alignSelf: 'center' }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary', alignSelf: 'center' }}>
                 {t('ledger.tipInspector')}
               </Typography>
             </Stack>
           )}
 
-          <TableContainer sx={{ maxHeight: '58vh', border: '1px solid #e2e8f0', borderRadius: '8px', pb: selectedRow ? '180px' : 0 }}>
-            <Table size="small" stickyHeader>
+          <TableContainer sx={{ maxHeight: '58vh', border: (th) => `1px solid ${th.palette.divider}`, borderRadius: 1, pb: selectedRow ? '180px' : 0 }}>
+            <Table stickyHeader>
               <TableHead>
-                <TableRow sx={{ '& th': { backgroundColor: '#f8fafc', fontWeight: 800, whiteSpace: 'nowrap' } }}>
+                <TableRow>
                   <TableCell sx={{ position: 'sticky', left: 0, zIndex: 4 }}>{t('ledger.colAccount')}</TableCell>
-                  <TableCell sx={{ position: 'sticky', left: 85, zIndex: 4, borderRight: '1.5px solid #cbd5e1' }}>{t('ledger.colAccountName')}</TableCell>
+                  <TableCell sx={{ position: 'sticky', left: 85, zIndex: 4, borderRight: (th) => `1.5px solid ${th.palette.divider}` }}>{t('ledger.colAccountName')}</TableCell>
                   <TableCell>{t('ledger.colDate')}</TableCell>
                   <TableCell>{t('ledger.colVoucherNo')}</TableCell>
                   <TableCell>{t('ledger.colDept')}</TableCell>
@@ -215,7 +215,7 @@ export const LedgerPage: React.FC = () => {
                   const isSubtotal = row.rowType === 'subtotal';
                   const isDetail = row.rowType === 'detail';
                   const isSelected = isDetail && selectedIdx === idx;
-                  const bg = isSelected ? '#eff6ff' : isSubtotal ? '#f0fdf4' : isOpening ? '#f1f5f9' : '#ffffff';
+                  const bg = isSelected ? 'accent.50' : isSubtotal ? 'semantic.success.bg' : isOpening ? 'neutral.100' : 'neutral.0';
 
                   return (
                     <TableRow
@@ -225,19 +225,21 @@ export const LedgerPage: React.FC = () => {
                       sx={{
                         cursor: isDetail ? 'pointer' : 'default',
                         backgroundColor: bg,
-                        '& td': { fontWeight: isOpening || isSubtotal ? 700 : 500, whiteSpace: 'nowrap' },
+                        '& td': { fontWeight: isOpening || isSubtotal ? 700 : 400, whiteSpace: 'nowrap' },
                       }}
                     >
-                      <TableCell sx={{ position: 'sticky', left: 0, zIndex: 2, backgroundColor: bg, fontFamily: 'monospace' }}>
-                        {row.accountNo}
+                      <TableCell sx={{ position: 'sticky', left: 0, zIndex: 2, backgroundColor: bg }}>
+                        <Typography variant="code">{row.accountNo}</Typography>
                       </TableCell>
-                      <TableCell sx={{ position: 'sticky', left: 85, zIndex: 2, backgroundColor: bg, borderRight: '1.5px solid #cbd5e1' }}>
+                      <TableCell sx={{ position: 'sticky', left: 85, zIndex: 2, backgroundColor: bg, borderRight: (th) => `1.5px solid ${th.palette.divider}` }}>
                         {row.accountName}
                       </TableCell>
-                      <TableCell sx={{ fontFamily: 'monospace' }}>{row.voucherDate ? formatDate(row.voucherDate, i18n.language) : ''}</TableCell>
-                      <TableCell sx={{ fontFamily: 'monospace', color: '#0284c7', fontWeight: 600 }}>
+                      <TableCell>
+                        <Typography variant="numeric">{row.voucherDate ? formatDate(row.voucherDate, i18n.language) : ''}</Typography>
+                      </TableCell>
+                      <TableCell sx={{ color: 'accent.600', fontWeight: 500 }}>
                         <Stack direction="row" spacing={0.75} alignItems="center">
-                          <span>{row.voucherNo}</span>
+                          <Typography variant="code">{row.voucherNo}</Typography>
                           {row.isAutoGenerated && (
                             <Chip
                               size="small"
@@ -245,9 +247,9 @@ export const LedgerPage: React.FC = () => {
                               sx={{
                                 height: 18,
                                 fontSize: '0.68rem',
-                                fontWeight: 700,
-                                backgroundColor: '#e0f2fe',
-                                color: '#0369a1',
+                                fontWeight: 500,
+                                backgroundColor: 'accent.50',
+                                color: 'accent.700',
                               }}
                             />
                           )}
@@ -258,19 +260,23 @@ export const LedgerPage: React.FC = () => {
                       <TableCell sx={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.summary}</TableCell>
                       {report.includeForeignCurrency && (
                         <>
-                          <TableCell sx={{ fontFamily: 'monospace' }}>{row.currency}</TableCell>
-                          <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
-                            {row.currency ? formatCurrency(row.foreignDebit, i18n.language, row.currency) : formatNumber(row.foreignDebit, i18n.language)}
+                          <TableCell><Typography variant="code">{row.currency}</Typography></TableCell>
+                          <TableCell align="right">
+                            <Typography variant="numeric">
+                              {row.currency ? formatCurrency(row.foreignDebit, i18n.language, row.currency) : formatNumber(row.foreignDebit, i18n.language)}
+                            </Typography>
                           </TableCell>
-                          <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
-                            {row.currency ? formatCurrency(row.foreignCredit, i18n.language, row.currency) : formatNumber(row.foreignCredit, i18n.language)}
+                          <TableCell align="right">
+                            <Typography variant="numeric">
+                              {row.currency ? formatCurrency(row.foreignCredit, i18n.language, row.currency) : formatNumber(row.foreignCredit, i18n.language)}
+                            </Typography>
                           </TableCell>
                         </>
                       )}
-                      <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{formatNumber(row.localDebit, i18n.language)}</TableCell>
-                      <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{formatNumber(row.localCredit, i18n.language)}</TableCell>
-                      <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{formatNumber(row.localBalance, i18n.language)}</TableCell>
-                      <TableCell align="center" sx={{ fontWeight: 700, color: row.balanceDirection === 'CR' ? '#dc2626' : '#0284c7' }}>
+                      <TableCell align="right"><Typography variant="numeric">{formatNumber(row.localDebit, i18n.language)}</Typography></TableCell>
+                      <TableCell align="right"><Typography variant="numeric">{formatNumber(row.localCredit, i18n.language)}</Typography></TableCell>
+                      <TableCell align="right"><Typography variant="numeric" sx={{ fontWeight: 700 }}>{formatNumber(row.localBalance, i18n.language)}</Typography></TableCell>
+                      <TableCell align="center" sx={{ fontWeight: 700, color: row.balanceDirection === 'CR' ? 'semantic.danger.text' : 'accent.600' }}>
                         {row.balanceDirection}
                       </TableCell>
                       <TableCell>{row.creatorName}</TableCell>
@@ -285,14 +291,13 @@ export const LedgerPage: React.FC = () => {
       </Card>
 
       <Slide direction="up" in={Boolean(selectedRow)} mountOnEnter unmountOnExit>
-        <Box sx={{ position: 'fixed', left: 248, right: 0, bottom: 0, zIndex: 1300, pointerEvents: 'none' }}>
+        <Box sx={{ position: 'fixed', left: { xs: 0, md: 224 }, right: 0, bottom: 0, zIndex: 1300, pointerEvents: 'none' }}>
           <Paper
             elevation={10}
             sx={{
               pointerEvents: 'auto',
-              borderRadius: '16px 16px 0 0',
-              border: '1px solid #cbd5e1',
-              borderBottom: 'none',
+              borderRadius: '12px 12px 0 0',
+              borderTop: (th) => `1px solid ${th.palette.divider}`,
               p: 2.5,
             }}
           >
@@ -301,10 +306,10 @@ export const LedgerPage: React.FC = () => {
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Stack direction="row" spacing={1.5} alignItems="center">
                     <Chip size="small" label={`${selectedRow.accountNo} ${selectedRow.accountName}`} color="primary" />
-                    <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
+                    <Typography variant="numeric" sx={{ fontWeight: 500 }}>
                       {selectedRow.voucherDate ? formatDate(selectedRow.voucherDate, i18n.language) : ''}
                     </Typography>
-                    <Typography variant="subtitle1" sx={{ fontFamily: 'monospace', fontWeight: 800, color: '#0284c7' }}>
+                    <Typography variant="code" sx={{ fontWeight: 700, color: 'accent.600' }}>
                       {selectedRow.voucherNo}
                     </Typography>
                     {selectedRow.isAutoGenerated && (
@@ -314,12 +319,12 @@ export const LedgerPage: React.FC = () => {
                           type: selectedRow.sourceType ?? '',
                           ref: selectedRow.sourceRefNo ?? '',
                         })}
-                        sx={{ backgroundColor: '#e0f2fe', color: '#0369a1', fontWeight: 700 }}
+                        sx={{ backgroundColor: 'accent.50', color: 'accent.700', fontWeight: 500 }}
                       />
                     )}
                   </Stack>
                   <Stack direction="row" alignItems="center" spacing={0.5}>
-                    <Typography variant="caption" sx={{ color: '#64748b', mr: 1 }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', mr: 1 }}>
                       {detailPos + 1} / {detailIndices.length}
                     </Typography>
                     <IconButton size="small" disabled={detailPos <= 0} onClick={() => setSelectedIdx(detailIndices[detailPos - 1])}>
@@ -335,41 +340,45 @@ export const LedgerPage: React.FC = () => {
                 </Stack>
 
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-                  <Box sx={{ flex: 1, p: 1.5, borderRadius: '8px', backgroundColor: '#f8fafc' }}>
-                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>
+                  <Box sx={{ flex: 1, p: 1.5, borderRadius: 1, backgroundColor: 'neutral.50' }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
                       {t('ledger.deptCounterparty')}
                     </Typography>
                     <Typography variant="body2" sx={{ mt: 0.5 }}>
                       {selectedRow.deptCode} {selectedRow.deptName} · {selectedRow.counterpartyCode} {selectedRow.counterpartyName}
                     </Typography>
-                    <Typography variant="caption" sx={{ color: '#64748b' }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                       {t('ledger.creatorConfirmer', { creator: selectedRow.creatorName, confirmer: selectedRow.confirmerName })}
                     </Typography>
                   </Box>
-                  <Box sx={{ flex: 1.2, p: 1.5, borderRadius: '8px', backgroundColor: '#f8fafc' }}>
-                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>
+                  <Box sx={{ flex: 1.2, p: 1.5, borderRadius: 1, backgroundColor: 'neutral.50' }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
                       {t('ledger.fullVoucherSummary')}
                     </Typography>
                     <Typography variant="body2" sx={{ mt: 0.5 }}>
                       {selectedRow.summary}
                     </Typography>
                   </Box>
-                  <Box sx={{ flex: 1, p: 1.5, borderRadius: '8px', backgroundColor: '#f0f9ff' }}>
-                    <Typography variant="caption" sx={{ color: '#0369a1', fontWeight: 700 }}>
+                  <Box sx={{ flex: 1, p: 1.5, borderRadius: 1, backgroundColor: 'accent.50' }}>
+                    <Typography variant="caption" sx={{ color: 'accent.700', fontWeight: 500 }}>
                       {t('ledger.amountsBalance')}
                     </Typography>
-                    <Typography variant="body2" sx={{ fontFamily: 'monospace', mt: 0.5 }}>
-                      {t('ledger.debitCreditLine', {
-                        debit: formatNumber(selectedRow.localDebit, i18n.language),
-                        credit: formatNumber(selectedRow.localCredit, i18n.language),
-                      })}
-                    </Typography>
-                    <Typography variant="subtitle1" sx={{ fontFamily: 'monospace', fontWeight: 800 }}>
-                      {t('ledger.balanceLine', {
-                        balance: formatNumber(selectedRow.localBalance, i18n.language),
-                        dir: selectedRow.balanceDirection,
-                      })}
-                    </Typography>
+                    <Box sx={{ mt: 0.5 }}>
+                      <Typography variant="numeric">
+                        {t('ledger.debitCreditLine', {
+                          debit: formatNumber(selectedRow.localDebit, i18n.language),
+                          credit: formatNumber(selectedRow.localCredit, i18n.language),
+                        })}
+                      </Typography>
+                    </Box>
+                    <Box>
+                      <Typography variant="numeric" sx={{ fontWeight: 700 }}>
+                        {t('ledger.balanceLine', {
+                          balance: formatNumber(selectedRow.localBalance, i18n.language),
+                          dir: selectedRow.balanceDirection,
+                        })}
+                      </Typography>
+                    </Box>
                   </Box>
                 </Stack>
               </Stack>

@@ -25,38 +25,40 @@ export const AuditPage: React.FC = () => {
   }, []);
 
   return (
-    <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+    <Card>
       <CardContent>
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
           <div>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+            <Typography variant="subtitle1">
               {t('audit.title')}
             </Typography>
-            <Typography variant="caption" sx={{ color: '#64748b' }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {t('audit.subtitle')}
             </Typography>
           </div>
           <Chip size="small" label={t('audit.showingLatest', { count: logs.length })} variant="outlined" />
         </Stack>
 
-        <Table size="small">
+        <Table>
           <TableHead>
-            <TableRow sx={{ backgroundColor: '#f8fafc' }}>
-              <TableCell sx={{ fontWeight: 700 }}>{t('audit.timestampLocal')}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t('audit.actor')}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t('audit.action')}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t('audit.entity')}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t('audit.oldValues')}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t('audit.newValues')}</TableCell>
+            <TableRow>
+              <TableCell>{t('audit.timestampLocal')}</TableCell>
+              <TableCell>{t('audit.actor')}</TableCell>
+              <TableCell>{t('audit.action')}</TableCell>
+              <TableCell>{t('audit.entity')}</TableCell>
+              <TableCell>{t('audit.oldValues')}</TableCell>
+              <TableCell>{t('audit.newValues')}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {logs.map((log) => (
               <TableRow key={log.id}>
-                <TableCell sx={{ fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
-                  {formatDateTime(log.timestampUtc, i18n.language)}
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                  <Typography variant="numeric">
+                    {formatDateTime(log.timestampUtc, i18n.language)}
+                  </Typography>
                 </TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>{log.actorUsername}</TableCell>
+                <TableCell sx={{ fontWeight: 500 }}>{log.actorUsername}</TableCell>
                 <TableCell>
                   <Chip
                     size="small"
@@ -64,14 +66,20 @@ export const AuditPage: React.FC = () => {
                     color={log.action === 'Added' ? 'success' : log.action === 'Modified' ? 'primary' : 'error'}
                   />
                 </TableCell>
-                <TableCell sx={{ fontFamily: 'monospace' }}>
-                  {log.entityName} ({log.entityKey})
+                <TableCell>
+                  <Typography variant="code">
+                    {log.entityName} ({log.entityKey})
+                  </Typography>
                 </TableCell>
-                <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.75rem', maxWidth: 280, wordBreak: 'break-all' }}>
-                  {log.oldValuesJson || '-'}
+                <TableCell sx={{ maxWidth: 280, wordBreak: 'break-all' }}>
+                  <Typography variant="code" sx={{ fontSize: '0.75rem' }}>
+                    {log.oldValuesJson || '-'}
+                  </Typography>
                 </TableCell>
-                <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.75rem', maxWidth: 280, wordBreak: 'break-all' }}>
-                  {log.newValuesJson || '-'}
+                <TableCell sx={{ maxWidth: 280, wordBreak: 'break-all' }}>
+                  <Typography variant="code" sx={{ fontSize: '0.75rem' }}>
+                    {log.newValuesJson || '-'}
+                  </Typography>
                 </TableCell>
               </TableRow>
             ))}

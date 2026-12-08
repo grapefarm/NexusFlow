@@ -20,9 +20,9 @@ import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { getApiErrorMessage } from '../utils/errorHandling';
 
 const DEMO_ACCOUNTS = [
-  { username: 'demo.admin', labelKey: 'login.demoAdmin', color: '#0284c7' },
-  { username: 'demo.planner', labelKey: 'login.demoPlanner', color: '#059669' },
-  { username: 'demo.finance', labelKey: 'login.demoFinance', color: '#7c3aed' },
+  { username: 'demo.admin', labelKey: 'login.demoAdmin', color: 'accent.600' },
+  { username: 'demo.planner', labelKey: 'login.demoPlanner', color: 'semantic.success.solid' },
+  { username: 'demo.finance', labelKey: 'login.demoFinance', color: 'accent.700' },
 ];
 
 export const LoginPage: React.FC = () => {
@@ -54,11 +54,11 @@ export const LoginPage: React.FC = () => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'radial-gradient(circle at top right, #e0f2fe 0%, #f8fafc 55%, #ecfdf5 100%)',
+        backgroundColor: 'background.default',
         p: 2,
       }}
     >
-      <Card sx={{ width: '100%', maxWidth: 440, borderRadius: '16px', border: '1px solid #e2e8f0' }} elevation={0}>
+      <Card sx={{ width: '100%', maxWidth: 440, borderRadius: 2 }}>
         <CardContent sx={{ p: 4 }}>
           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 3 }}>
             <Stack direction="row" alignItems="center" spacing={1.5}>
@@ -66,21 +66,21 @@ export const LoginPage: React.FC = () => {
                 sx={{
                   width: 42,
                   height: 42,
-                  borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #0284c7 0%, #10b981 100%)',
+                  borderRadius: 1.5,
+                  backgroundColor: 'neutral.900',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#fff',
+                  color: 'neutral.0',
                 }}
               >
                 <HubIcon />
               </Box>
               <Box>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                <Typography variant="h2" sx={{ color: 'text.primary' }}>
                   {t('common.appName')}
                 </Typography>
-                <Typography variant="caption" sx={{ color: '#64748b' }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                   {t('login.subtitle')}
                 </Typography>
               </Box>
@@ -129,7 +129,7 @@ export const LoginPage: React.FC = () => {
           </Stack>
 
           <Divider sx={{ my: 2.5 }}>
-            <Typography variant="caption" sx={{ color: '#94a3b8' }}>
+            <Typography variant="caption" sx={{ color: 'neutral.500' }}>
               {t('login.demoDivider')}
             </Typography>
           </Divider>

@@ -12,7 +12,6 @@ import {
   DialogContent,
   DialogTitle,
   FormControl,
-  Grid,
   InputLabel,
   MenuItem,
   Select,
@@ -31,6 +30,7 @@ import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '../services/api';
+import { PageGrid } from '../components/PageGrid';
 import type {
   BomExplosionResponse,
   BomItem,
@@ -48,9 +48,9 @@ const renderTree = (node: BomTreeNode, t: TFunction, locale: string) => (
     <Box
       sx={{
         p: 1.25,
-        borderRadius: '8px',
-        border: '1px solid #e2e8f0',
-        backgroundColor: node.level === 0 ? '#eff6ff' : node.children.length > 0 ? '#f8fafc' : '#ffffff',
+        borderRadius: 1,
+        border: (th) => `1px solid ${th.palette.divider}`,
+        backgroundColor: node.level === 0 ? 'accent.50' : node.children.length > 0 ? 'neutral.50' : 'neutral.0',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -62,15 +62,15 @@ const renderTree = (node: BomTreeNode, t: TFunction, locale: string) => (
         <Chip
           size="small"
           label={`L${node.level}`}
-          sx={{ fontWeight: 700, height: 22, backgroundColor: '#e2e8f0', color: '#334155' }}
+          sx={{ fontWeight: 500, height: 22, backgroundColor: 'neutral.200', color: 'neutral.700' }}
         />
-        <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>
+        <Typography variant="code" sx={{ fontWeight: 500, color: 'accent.600' }}>
           {node.itemCode}
         </Typography>
-        <Typography variant="body2" sx={{ fontWeight: 600, color: '#0f172a' }}>
+        <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary' }}>
           {node.itemName}
         </Typography>
-        <Typography variant="caption" sx={{ color: '#64748b' }}>
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
           {node.specification}
         </Typography>
       </Stack>
@@ -79,10 +79,10 @@ const renderTree = (node: BomTreeNode, t: TFunction, locale: string) => (
         {node.scrapRatePercent > 0 && (
           <Chip size="small" label={t('bom.scrap', { rate: node.scrapRatePercent })} variant="outlined" />
         )}
-        <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
+        <Typography variant="numeric" sx={{ fontWeight: 500 }}>
           {node.requiredQty.toLocaleString(locale)} {node.unit}
         </Typography>
-        <Typography variant="body2" sx={{ fontFamily: 'monospace', color: '#047857', fontWeight: 700 }}>
+        <Typography variant="numeric" sx={{ color: 'semantic.success.text', fontWeight: 500 }}>
           {formatCurrency(node.estimatedCost, locale, BASE_CURRENCY)}
         </Typography>
       </Stack>
@@ -260,7 +260,7 @@ export const BomPage: React.FC = () => {
           {error}
         </Alert>
       )}
-      <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+      <Card>
         <CardContent>
           <Stack direction="row" flexWrap="wrap" gap={2} alignItems="center">
             <FormControl size="small" sx={{ minWidth: 280 }}>
@@ -327,95 +327,101 @@ export const BomPage: React.FC = () => {
       </Card>
 
       {explosion && (
-        <Grid container spacing={2.5}>
-          <Grid item xs={12} lg={6}>
-            <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0', height: '100%' }}>
-              <CardContent>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-                    {t('bom.multiLevelTree')}
-                  </Typography>
-                  <Stack direction="row" spacing={1}>
-                    <Chip size="small" label={t('bom.fullBatches', { count: explosion.fullBatches })} color="primary" />
-                    <Chip size="small" label={t('bom.tail', { qty: explosion.tailQty, ratio: explosion.tailRatio })} color="warning" />
-                  </Stack>
+        <PageGrid columns={{ xs: 1, lg: 2 }} gap={2.5}>
+          <Card sx={{ height: '100%' }}>
+            <CardContent>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+                <Typography variant="subtitle1">
+                  {t('bom.multiLevelTree')}
+                </Typography>
+                <Stack direction="row" spacing={1}>
+                  <Chip size="small" label={t('bom.fullBatches', { count: explosion.fullBatches })} color="primary" />
+                  <Chip size="small" label={t('bom.tail', { qty: explosion.tailQty, ratio: explosion.tailRatio })} color="warning" />
                 </Stack>
-                {renderTree(explosion.tree, t, i18n.language)}
-              </CardContent>
-            </Card>
-          </Grid>
+              </Stack>
+              {renderTree(explosion.tree, t, i18n.language)}
+            </CardContent>
+          </Card>
 
-          <Grid item xs={12} lg={6}>
-            <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0', height: '100%' }}>
-              <CardContent>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-                    {t('bom.flattenedPlan')}
-                  </Typography>
-                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                    {standardCostInfo && (
-                      <Chip
-                        size="small"
-                        label={t('bom.unitStdCost', {
-                          currency: BASE_CURRENCY,
-                          amount: formatCurrency(standardCostInfo.standardCost, i18n.language, BASE_CURRENCY),
-                        })}
-                        sx={{ backgroundColor: '#eff6ff', color: '#1d4ed8', fontWeight: 700 }}
-                      />
-                    )}
+          <Card sx={{ height: '100%' }}>
+            <CardContent>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+                <Typography variant="subtitle1">
+                  {t('bom.flattenedPlan')}
+                </Typography>
+                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                  {standardCostInfo && (
                     <Chip
                       size="small"
-                      label={t('bom.estCost', {
+                      label={t('bom.unitStdCost', {
                         currency: BASE_CURRENCY,
-                        amount: formatCurrency(explosion.totalEstimatedCost, i18n.language, BASE_CURRENCY),
+                        amount: formatCurrency(standardCostInfo.standardCost, i18n.language, BASE_CURRENCY),
                       })}
-                      sx={{ backgroundColor: '#ecfdf5', color: '#047857', fontWeight: 700 }}
+                      sx={{ backgroundColor: 'accent.50', color: 'accent.700', fontWeight: 500 }}
                     />
-                  </Stack>
+                  )}
+                  <Chip
+                    size="small"
+                    label={t('bom.estCost', {
+                      currency: BASE_CURRENCY,
+                      amount: formatCurrency(explosion.totalEstimatedCost, i18n.language, BASE_CURRENCY),
+                    })}
+                    sx={{ backgroundColor: 'semantic.success.bg', color: 'semantic.success.text', fontWeight: 500 }}
+                  />
                 </Stack>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow sx={{ backgroundColor: '#f8fafc' }}>
-                      <TableCell sx={{ fontWeight: 700 }}>{t('bom.material')}</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.fullBatch')}</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.tailBatch')}</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.totalQty')}</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.cost', { currency: BASE_CURRENCY })}</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {explosion.flattenedMaterials.map((m) => (
-                      <TableRow key={m.itemCode}>
-                        <TableCell>
-                          <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
+              </Stack>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t('bom.material')}</TableCell>
+                    <TableCell align="right">{t('bom.fullBatch')}</TableCell>
+                    <TableCell align="right">{t('bom.tailBatch')}</TableCell>
+                    <TableCell align="right">{t('bom.totalQty')}</TableCell>
+                    <TableCell align="right">{t('bom.cost', { currency: BASE_CURRENCY })}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {explosion.flattenedMaterials.map((m) => (
+                    <TableRow key={m.itemCode}>
+                      <TableCell>
+                        <Box>
+                          <Typography variant="code" sx={{ fontWeight: 500 }}>
                             {m.itemCode}
                           </Typography>
-                          <Typography variant="caption" sx={{ color: '#64748b' }}>
-                            {m.itemName}
-                          </Typography>
-                        </TableCell>
-                        <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{m.fullBatchQty.toLocaleString(i18n.language)}</TableCell>
-                        <TableCell align="right" sx={{ fontFamily: 'monospace' }}>{m.tailBatchQty.toLocaleString(i18n.language)}</TableCell>
-                        <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
+                        </Box>
+                        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                          {m.itemName}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Typography variant="numeric">{m.fullBatchQty.toLocaleString(i18n.language)}</Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Typography variant="numeric">{m.tailBatchQty.toLocaleString(i18n.language)}</Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Typography variant="numeric" sx={{ fontWeight: 500 }}>
                           {m.totalRequiredQty.toLocaleString(i18n.language)} {m.unit}
-                        </TableCell>
-                        <TableCell align="right" sx={{ fontFamily: 'monospace', color: '#047857', fontWeight: 700 }}>
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Typography variant="numeric" sx={{ color: 'semantic.success.text', fontWeight: 500 }}>
                           {formatCurrency(m.totalCost, i18n.language, BASE_CURRENCY)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </PageGrid>
       )}
 
-      <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+      <Card>
         <CardContent>
           <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5} sx={{ mb: 1.5 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+            <Typography variant="subtitle1">
               {t('bom.workOrdersTitle')}
             </Typography>
             <Button
@@ -425,14 +431,13 @@ export const BomPage: React.FC = () => {
               startIcon={<PlaylistAddCheckIcon />}
               disabled={selectedWoIds.length === 0}
               onClick={handleCalculateMrp}
-              sx={{ textTransform: 'none', fontWeight: 700 }}
             >
               {t('mrp.calculateBtn', { count: selectedWoIds.length })}
             </Button>
           </Stack>
-          <Table size="small">
+          <Table>
             <TableHead>
-              <TableRow sx={{ backgroundColor: '#f8fafc' }}>
+              <TableRow>
                 <TableCell padding="checkbox">
                   <Checkbox
                     size="small"
@@ -442,12 +447,12 @@ export const BomPage: React.FC = () => {
                     onChange={toggleSelectAllActive}
                   />
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t('bom.orderNo')}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t('bom.sku')}</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.progressCol')}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t('bom.status')}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t('bom.notes')}</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700 }}>{t('bom.action')}</TableCell>
+                <TableCell>{t('bom.orderNo')}</TableCell>
+                <TableCell>{t('bom.sku')}</TableCell>
+                <TableCell align="right">{t('bom.progressCol')}</TableCell>
+                <TableCell>{t('bom.status')}</TableCell>
+                <TableCell>{t('bom.notes')}</TableCell>
+                <TableCell align="right">{t('bom.action')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -463,10 +468,14 @@ export const BomPage: React.FC = () => {
                       onChange={() => toggleSelectWo(wo.id)}
                     />
                   </TableCell>
-                  <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{wo.orderNo}</TableCell>
+                  <TableCell>
+                    <Typography variant="code" sx={{ fontWeight: 500 }}>{wo.orderNo}</Typography>
+                  </TableCell>
                   <TableCell>{wo.itemCode} — {wo.itemName}</TableCell>
-                  <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
-                    {wo.completedQty.toLocaleString(i18n.language)} / {wo.plannedQty.toLocaleString(i18n.language)}
+                  <TableCell align="right">
+                    <Typography variant="numeric" sx={{ fontWeight: 500 }}>
+                      {wo.completedQty.toLocaleString(i18n.language)} / {wo.plannedQty.toLocaleString(i18n.language)}
+                    </Typography>
                   </TableCell>
                   <TableCell>
                     <Chip
@@ -553,7 +562,7 @@ export const BomPage: React.FC = () => {
                         </Button>
                       )}
                       {(wo.status === 'Cancelled' || wo.status === 'Closed') ? (
-                        <Typography variant="caption" sx={{ color: '#94a3b8' }}>—</Typography>
+                        <Typography variant="caption" sx={{ color: 'neutral.500' }}>—</Typography>
                       ) : null}
                     </Stack>
                   </TableCell>
@@ -566,14 +575,14 @@ export const BomPage: React.FC = () => {
       </Card>
 
       {mrpResult && (
-        <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+        <Card>
           <CardContent>
             <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5} sx={{ mb: 1.5 }}>
               <Box>
-                <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                <Typography variant="subtitle1">
                   {t('mrp.resultTitle')}
                 </Typography>
-                <Typography variant="caption" sx={{ color: '#64748b' }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                   {t('mrp.calculatedAt', { time: formatDateTime(mrpResult.calculatedAt, i18n.language) })}
                 </Typography>
               </Box>
@@ -591,29 +600,31 @@ export const BomPage: React.FC = () => {
               {t('mrp.simulationNotice')}
             </Alert>
 
-            <Table size="small">
+            <Table>
               <TableHead>
-                <TableRow sx={{ backgroundColor: '#f8fafc' }}>
-                  <TableCell sx={{ fontWeight: 700 }}>{t('mrp.colItem')}</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>{t('mrp.colType')}</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 700 }}>{t('mrp.colGross')}</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 700 }}>{t('mrp.colIssued')}</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 700 }}>{t('mrp.colNet')}</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 700 }}>{t('mrp.colOnHand')}</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 700 }}>{t('mrp.colShortage')}</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>{t('mrp.colSources')}</TableCell>
+                <TableRow>
+                  <TableCell>{t('mrp.colItem')}</TableCell>
+                  <TableCell>{t('mrp.colType')}</TableCell>
+                  <TableCell align="right">{t('mrp.colGross')}</TableCell>
+                  <TableCell align="right">{t('mrp.colIssued')}</TableCell>
+                  <TableCell align="right">{t('mrp.colNet')}</TableCell>
+                  <TableCell align="right">{t('mrp.colOnHand')}</TableCell>
+                  <TableCell align="right">{t('mrp.colShortage')}</TableCell>
+                  <TableCell>{t('mrp.colSources')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {mrpResult.items.map((item) => {
                   const hasShortage = item.shortage > 0;
                   return (
-                    <TableRow key={item.itemId} sx={{ backgroundColor: hasShortage ? '#fef2f2' : 'inherit' }}>
+                    <TableRow key={item.itemId} sx={{ backgroundColor: hasShortage ? 'semantic.danger.bg' : 'inherit' }}>
                       <TableCell>
-                        <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>
-                          {item.itemCode}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: '#64748b' }}>
+                        <Box>
+                          <Typography variant="code" sx={{ fontWeight: 500, color: 'accent.600' }}>
+                            {item.itemCode}
+                          </Typography>
+                        </Box>
+                        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                           {item.name} ({item.uom})
                         </Typography>
                       </TableCell>
@@ -624,28 +635,37 @@ export const BomPage: React.FC = () => {
                           label={t(`inventory.types.${item.itemType}`, { defaultValue: item.itemType })}
                         />
                       </TableCell>
-                      <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
-                        {item.grossRequirement.toLocaleString(i18n.language)}
+                      <TableCell align="right">
+                        <Typography variant="numeric">{item.grossRequirement.toLocaleString(i18n.language)}</Typography>
                       </TableCell>
-                      <TableCell align="right" sx={{ fontFamily: 'monospace', color: '#64748b' }}>
-                        {item.alreadyIssued.toLocaleString(i18n.language)}
+                      <TableCell align="right">
+                        <Typography variant="numeric" sx={{ color: 'text.secondary' }}>
+                          {item.alreadyIssued.toLocaleString(i18n.language)}
+                        </Typography>
                       </TableCell>
-                      <TableCell align="right" sx={{ fontFamily: 'monospace', fontWeight: 600 }}>
-                        {item.netRequirement.toLocaleString(i18n.language)}
+                      <TableCell align="right">
+                        <Typography variant="numeric" sx={{ fontWeight: 500 }}>
+                          {item.netRequirement.toLocaleString(i18n.language)}
+                        </Typography>
                       </TableCell>
-                      <TableCell align="right" sx={{ fontFamily: 'monospace', color: '#047857' }}>
-                        {item.onHand.toLocaleString(i18n.language)}
+                      <TableCell align="right">
+                        <Typography variant="numeric" sx={{ color: 'semantic.success.text' }}>
+                          {item.onHand.toLocaleString(i18n.language)}
+                        </Typography>
                       </TableCell>
                       <TableCell align="right">
                         {hasShortage ? (
                           <Chip
                             size="small"
                             color="error"
-                            label={item.shortage.toLocaleString(i18n.language)}
-                            sx={{ fontFamily: 'monospace', fontWeight: 800 }}
+                            label={
+                              <Typography variant="numeric" sx={{ fontWeight: 700 }}>
+                                {item.shortage.toLocaleString(i18n.language)}
+                              </Typography>
+                            }
                           />
                         ) : (
-                          <Typography variant="body2" sx={{ fontFamily: 'monospace', color: '#047857', fontWeight: 600 }}>
+                          <Typography variant="numeric" sx={{ color: 'semantic.success.text', fontWeight: 500 }}>
                             0
                           </Typography>
                         )}
@@ -682,13 +702,13 @@ export const BomPage: React.FC = () => {
       )}
 
       <Dialog open={Boolean(completeTarget)} onClose={() => setCompleteTarget(null)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800 }}>
+        <DialogTitle sx={{ fontWeight: 700 }}>
           {t('bom.completeDialogTitle', { orderNo: completeTarget?.orderNo })}
         </DialogTitle>
         <DialogContent>
           {completeTarget && (
             <Stack spacing={2} sx={{ pt: 1 }}>
-              <Typography variant="body2" sx={{ color: '#64748b' }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                 {t('bom.completeDialogRemaining', {
                   completed: completeTarget.completedQty.toLocaleString(i18n.language),
                   planned: completeTarget.plannedQty.toLocaleString(i18n.language),

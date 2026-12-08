@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AppBar,
   Box,
@@ -12,6 +12,8 @@ import {
   Toolbar,
   Tooltip,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
@@ -21,12 +23,27 @@ import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
 import LogoutIcon from '@mui/icons-material/Logout';
 import HubIcon from '@mui/icons-material/Hub';
+import MenuIcon from '@mui/icons-material/Menu';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import ViewCompactIcon from '@mui/icons-material/ViewCompact';
+import ViewAgendaIcon from '@mui/icons-material/ViewAgenda';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
+import { useDensity } from '../context/DensityContext';
+import { tokens } from '../theme/tokens';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
-const DRAWER_WIDTH = 248;
+const SIDEBAR_STORAGE_KEY = 'nexusflow_sidebar';
+
+const readInitialCollapsed = (): boolean => {
+  try {
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'collapsed';
+  } catch {
+    return false;
+  }
+};
 
 const renderMenuIcon = (name: string) => {
   switch (name) {
@@ -47,108 +64,234 @@ const renderMenuIcon = (name: string) => {
 
 export const AppLayout: React.FC = () => {
   const { user, logout } = useAuth();
+  const { density, toggleDensity } = useDensity();
   const { t } = useTranslation();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const navigate = useNavigate();
   const location = useLocation();
+
+  const [collapsed, setCollapsed] = useState<boolean>(readInitialCollapsed);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? 'collapsed' : 'expanded');
+    } catch {
+      // ignore storage access errors
+    }
+  };
+
+  const drawerWidth = isMobile
+    ? tokens.layout.sidebarExpanded
+    : collapsed
+      ? tokens.layout.sidebarCollapsed
+      : tokens.layout.sidebarExpanded;
 
   const currentMenu = user?.allowedMenus.find((m) => m.routePath === location.pathname);
   const currentMenuTitle = currentMenu
     ? t(`menus.${currentMenu.code}`, { defaultValue: currentMenu.title })
     : t('common.appName');
 
-  return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc' }}>
-      <Drawer
-        variant="permanent"
+  const drawerContent = (
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <Box
         sx={{
-          width: DRAWER_WIDTH,
-          flexShrink: 0,
-          '& .MuiDrawer-paper': {
-            width: DRAWER_WIDTH,
-            boxSizing: 'border-box',
-            backgroundColor: '#0f172a',
-            color: '#e2e8f0',
-            borderRight: 'none',
-          },
+          height: tokens.layout.topBar,
+          px: collapsed && !isMobile ? 1 : 2,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: collapsed && !isMobile ? 'center' : 'space-between',
+          borderBottom: (th) => `1px solid ${th.palette.divider}`,
         }}
       >
-        <Box sx={{ px: 2.5, py: 2.25, display: 'flex', alignItems: 'center', gap: 1.25 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
           <Box
             sx={{
-              width: 34,
-              height: 34,
-              borderRadius: '10px',
-              background: 'linear-gradient(135deg, #0284c7 0%, #10b981 100%)',
+              width: 28,
+              height: 28,
+              borderRadius: `${tokens.radius.md}px`,
+              backgroundColor: 'neutral.900',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#fff',
+              color: 'neutral.0',
+              flexShrink: 0,
             }}
           >
-            <HubIcon fontSize="small" />
+            <HubIcon sx={{ fontSize: 16 }} />
           </Box>
-          <Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, letterSpacing: '-0.02em', color: '#fff', lineHeight: 1.1 }}>
+          {(!collapsed || isMobile) && (
+            <Typography variant="subtitle1" noWrap sx={{ color: 'text.primary', fontWeight: 700 }}>
               {t('common.appName')}
             </Typography>
-            <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.7rem' }}>
-              {t('common.appSubtitle')}
-            </Typography>
-          </Box>
+          )}
         </Box>
+        {!isMobile && !collapsed && (
+          <Tooltip title={t('common.collapseSidebar')}>
+            <IconButton size="small" onClick={toggleCollapsed} aria-label={t('common.collapseSidebar')}>
+              <ChevronLeftIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Box>
 
-        <List sx={{ px: 1.5, pt: 1 }}>
-          {user?.allowedMenus.map((menu) => {
-            const active = location.pathname === menu.routePath;
-            return (
-              <ListItemButton
-                key={menu.code}
-                selected={active}
-                onClick={() => navigate(menu.routePath)}
+      <List sx={{ px: 1, pt: 1, flexGrow: 1 }}>
+        {user?.allowedMenus.map((menu) => {
+          const active = location.pathname === menu.routePath;
+          const label = t(`menus.${menu.code}`, { defaultValue: menu.title });
+          const button = (
+            <ListItemButton
+              key={menu.code}
+              selected={active}
+              onClick={() => {
+                navigate(menu.routePath);
+                if (isMobile) setMobileOpen(false);
+              }}
+              sx={{
+                borderRadius: `${tokens.radius.md}px`,
+                mb: 0.5,
+                px: collapsed && !isMobile ? 1.25 : 1.5,
+                justifyContent: collapsed && !isMobile ? 'center' : 'flex-start',
+                color: active ? 'text.primary' : 'text.secondary',
+                borderLeft: (th) =>
+                  active ? `2px solid ${th.palette.accent[600]}` : '2px solid transparent',
+                '&.Mui-selected': {
+                  backgroundColor: 'neutral.100',
+                  '&:hover': { backgroundColor: 'neutral.200' },
+                },
+                '&:hover': { backgroundColor: 'neutral.50' },
+              }}
+            >
+              <ListItemIcon
                 sx={{
-                  borderRadius: '10px',
-                  mb: 0.5,
-                  color: active ? '#ffffff' : '#cbd5e1',
-                  backgroundColor: active ? 'rgba(2, 132, 199, 0.28) !important' : 'transparent',
-                  '&:hover': { backgroundColor: 'rgba(148, 163, 184, 0.12)' },
+                  minWidth: collapsed && !isMobile ? 0 : 32,
+                  color: active ? 'accent.600' : 'text.secondary',
+                  justifyContent: 'center',
                 }}
               >
-                <ListItemIcon sx={{ minWidth: 36, color: active ? '#38bdf8' : '#94a3b8' }}>
-                  {renderMenuIcon(menu.iconName)}
-                </ListItemIcon>
+                {renderMenuIcon(menu.iconName)}
+              </ListItemIcon>
+              {(!collapsed || isMobile) && (
                 <ListItemText
-                  primary={t(`menus.${menu.code}`, { defaultValue: menu.title })}
-                  primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: active ? 700 : 500 }}
+                  primary={label}
+                  primaryTypographyProps={{
+                    variant: 'body2',
+                    fontWeight: active ? 500 : 400,
+                    noWrap: true,
+                  }}
                 />
-              </ListItemButton>
-            );
-          })}
-        </List>
+              )}
+            </ListItemButton>
+          );
+
+          return collapsed && !isMobile ? (
+            <Tooltip key={menu.code} title={label} placement="right">
+              {button}
+            </Tooltip>
+          ) : (
+            button
+          );
+        })}
+      </List>
+
+      {!isMobile && collapsed && (
+        <Box sx={{ p: 1, display: 'flex', justifyContent: 'center', borderTop: (th) => `1px solid ${th.palette.divider}` }}>
+          <Tooltip title={t('common.expandSidebar')} placement="right">
+            <IconButton size="small" onClick={toggleCollapsed} aria-label={t('common.expandSidebar')}>
+              <ChevronRightIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      )}
+    </Box>
+  );
+
+  return (
+    <Box sx={{ display: 'flex', minHeight: '100vh', backgroundColor: 'background.default' }}>
+      <Drawer
+        variant={isMobile ? 'temporary' : 'permanent'}
+        open={isMobile ? mobileOpen : true}
+        onClose={() => setMobileOpen(false)}
+        sx={{
+          width: isMobile ? 0 : drawerWidth,
+          flexShrink: 0,
+          '& .MuiDrawer-paper': {
+            width: drawerWidth,
+            boxSizing: 'border-box',
+          },
+        }}
+      >
+        {drawerContent}
       </Drawer>
 
       <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <AppBar
-          position="sticky"
-          elevation={0}
-          sx={{
-            backgroundColor: '#ffffff',
-            color: '#0f172a',
-            borderBottom: '1px solid #e2e8f0',
-          }}
-        >
-          <Toolbar sx={{ justifyContent: 'space-between', minHeight: '60px !important' }}>
-            <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 600 }}>
-              {currentMenuTitle}
-            </Typography>
+        <AppBar position="sticky">
+          <Toolbar
+            variant="dense"
+            sx={{
+              justifyContent: 'space-between',
+              minHeight: tokens.layout.topBar,
+              height: tokens.layout.topBar,
+              px: 2,
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              {isMobile && (
+                <IconButton
+                  size="small"
+                  edge="start"
+                  onClick={() => setMobileOpen(true)}
+                  aria-label="open navigation"
+                >
+                  <MenuIcon fontSize="small" />
+                </IconButton>
+              )}
+              <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 500 }}>
+                {currentMenuTitle}
+              </Typography>
+            </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <LanguageSwitcher />
+              <Tooltip
+                title={`${t('common.density')}: ${
+                  density === 'compact' ? t('common.densityCompact') : t('common.densityComfortable')
+                }`}
+              >
+                <IconButton
+                  size="small"
+                  onClick={toggleDensity}
+                  aria-label={t('common.density')}
+                  sx={{
+                    border: (th) => `1px solid ${th.palette.neutral[300]}`,
+                    borderRadius: `${tokens.radius.md}px`,
+                    px: 1,
+                    gap: 0.5,
+                  }}
+                >
+                  {density === 'compact' ? (
+                    <ViewCompactIcon sx={{ fontSize: 16, color: 'text.primary' }} />
+                  ) : (
+                    <ViewAgendaIcon sx={{ fontSize: 16, color: 'text.primary' }} />
+                  )}
+                  <Typography variant="caption" sx={{ color: 'text.primary', fontWeight: 500 }}>
+                    {density === 'compact' ? t('common.densityCompact') : t('common.densityComfortable')}
+                  </Typography>
+                </IconButton>
+              </Tooltip>
               <Chip
                 size="small"
                 label={user?.roleName}
-                sx={{ backgroundColor: '#ecfdf5', color: '#047857', fontWeight: 700 }}
+                sx={{
+                  backgroundColor: 'neutral.100',
+                  color: 'text.primary',
+                  border: (th) => `1px solid ${th.palette.neutral[200]}`,
+                }}
               />
-              <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>
+              <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary', display: { xs: 'none', sm: 'block' } }}>
                 {user?.displayName}
               </Typography>
               <Tooltip title={t('common.signOut')}>
@@ -166,7 +309,16 @@ export const AppLayout: React.FC = () => {
           </Toolbar>
         </AppBar>
 
-        <Box sx={{ p: 3, flexGrow: 1, maxWidth: 1600, width: '100%', mx: 'auto', boxSizing: 'border-box' }}>
+        <Box
+          sx={{
+            p: 3,
+            flexGrow: 1,
+            maxWidth: tokens.layout.contentMaxWidth,
+            width: '100%',
+            mx: 'auto',
+            boxSizing: 'border-box',
+          }}
+        >
           <Outlet />
         </Box>
       </Box>

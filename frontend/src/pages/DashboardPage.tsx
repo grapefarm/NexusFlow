@@ -4,7 +4,6 @@ import {
   Button,
   Card,
   CardContent,
-  Grid,
   IconButton,
   Stack,
   Typography,
@@ -16,6 +15,8 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { PageGrid } from '../components/PageGrid';
+import { PageHeader } from '../components/PageHeader';
 import { formatNumber } from '../utils/formatters';
 
 interface DashboardSummary {
@@ -50,94 +51,88 @@ export const DashboardPage: React.FC = () => {
   };
 
   const kpis = [
-    { label: t('dashboard.kpiFinishedSkus'), value: summary?.finishedItems, color: '#0284c7' },
-    { label: t('dashboard.kpiActiveWorkOrders'), value: summary?.activeWorkOrders, color: '#059669' },
-    { label: t('dashboard.kpiLedgerVouchers'), value: summary?.ledgerEntries, color: '#7c3aed' },
-    { label: t('dashboard.kpiAuditEvents'), value: summary?.auditEvents, color: '#d97706' },
+    { label: t('dashboard.kpiFinishedSkus'), value: summary?.finishedItems, color: 'accent.600' },
+    { label: t('dashboard.kpiActiveWorkOrders'), value: summary?.activeWorkOrders, color: 'semantic.success.solid' },
+    { label: t('dashboard.kpiLedgerVouchers'), value: summary?.ledgerEntries, color: 'accent.700' },
+    { label: t('dashboard.kpiAuditEvents'), value: summary?.auditEvents, color: 'semantic.warning.solid' },
   ].filter((kpi) => kpi.value !== null && kpi.value !== undefined);
 
   return (
     <Stack spacing={3}>
-      <Box>
-        <Typography variant="h5" sx={{ fontWeight: 800, color: '#0f172a' }}>
-          {t('dashboard.welcome', { name: user?.displayName })}
-        </Typography>
-        <Typography variant="body2" sx={{ color: '#64748b' }}>
-          {t('dashboard.deptRole', { department: user?.department, role: user?.roleName })}
-        </Typography>
-      </Box>
+      <PageHeader
+        title={t('dashboard.welcome', { name: user?.displayName })}
+        subtitle={t('dashboard.deptRole', { department: user?.department, role: user?.roleName })}
+      />
 
-      <Grid container spacing={2}>
+      <PageGrid columns={{ xs: 1, sm: 2, md: 4 }} gap={2}>
         {kpis.map((kpi) => (
-          <Grid item xs={12} sm={6} md={3} key={kpi.label}>
-            <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-              <CardContent>
-                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>
-                  {kpi.label}
-                </Typography>
+          <Card key={kpi.label}>
+            <CardContent>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
+                {kpi.label}
+              </Typography>
+              <Box sx={{ mt: 0.5 }}>
                 <Typography
-                  variant="h4"
-                  sx={{ fontWeight: 800, color: kpi.color, fontFamily: 'monospace', mt: 0.5 }}
+                  variant="numeric"
+                  sx={{ fontSize: '1.75rem', fontWeight: 700, color: kpi.color }}
                 >
                   {formatNumber(kpi.value, i18n.language, 0)}
                 </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
+              </Box>
+            </CardContent>
+          </Card>
         ))}
-      </Grid>
+      </PageGrid>
 
-      <Card elevation={0} sx={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+      <Card>
         <CardContent>
-          <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2, color: '#0f172a' }}>
+          <Typography variant="subtitle1" sx={{ mb: 2, color: 'text.primary' }}>
             {t('dashboard.pinnedShortcuts')}
           </Typography>
-          <Grid container spacing={2}>
+          <PageGrid columns={{ xs: 1, sm: 2, md: 3 }} gap={2}>
             {shortcutMenus.map((menu, idx) => (
-              <Grid item xs={12} sm={6} md={4} key={menu.code}>
-                <Box
-                  sx={{
-                    p: 2,
-                    borderRadius: '10px',
-                    border: '1px solid #e2e8f0',
-                    backgroundColor: '#f8fafc',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0f172a' }}>
-                      {t(`menus.${menu.code}`, { defaultValue: menu.title })}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: '#64748b', fontFamily: 'monospace' }}>
-                      {menu.routePath}
-                    </Typography>
-                  </Box>
-                  <Stack direction="row" alignItems="center">
-                    <IconButton size="small" disabled={idx === 0} onClick={() => moveShortcut(idx, -1)}>
-                      <ArrowUpwardIcon fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      disabled={idx === shortcutMenus.length - 1}
-                      onClick={() => moveShortcut(idx, 1)}
-                    >
-                      <ArrowDownwardIcon fontSize="small" />
-                    </IconButton>
-                    <Button
-                      size="small"
-                      endIcon={<OpenInNewIcon fontSize="small" />}
-                      onClick={() => navigate(menu.routePath)}
-                      sx={{ textTransform: 'none', fontWeight: 700 }}
-                    >
-                      {t('dashboard.open')}
-                    </Button>
-                  </Stack>
+              <Box
+                key={menu.code}
+                sx={{
+                  p: 2,
+                  borderRadius: 1.5,
+                  border: (th) => `1px solid ${th.palette.divider}`,
+                  backgroundColor: 'neutral.50',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Box>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 500, color: 'text.primary' }}>
+                    {t(`menus.${menu.code}`, { defaultValue: menu.title })}
+                  </Typography>
+                  <Typography variant="code" sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
+                    {menu.routePath}
+                  </Typography>
                 </Box>
-              </Grid>
+                <Stack direction="row" alignItems="center">
+                  <IconButton size="small" disabled={idx === 0} onClick={() => moveShortcut(idx, -1)}>
+                    <ArrowUpwardIcon fontSize="small" />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    disabled={idx === shortcutMenus.length - 1}
+                    onClick={() => moveShortcut(idx, 1)}
+                  >
+                    <ArrowDownwardIcon fontSize="small" />
+                  </IconButton>
+                  <Button
+                    size="small"
+                    endIcon={<OpenInNewIcon fontSize="small" />}
+                    onClick={() => navigate(menu.routePath)}
+                  >
+                    {t('dashboard.open')}
+                  </Button>
+                </Stack>
+              </Box>
             ))}
-          </Grid>
+          </PageGrid>
         </CardContent>
       </Card>
     </Stack>

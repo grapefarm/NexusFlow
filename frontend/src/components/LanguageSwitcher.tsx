@@ -14,7 +14,7 @@ export const LanguageSwitcher: React.FC = () => {
 
   return (
     <Stack direction="row" alignItems="center" spacing={0.5}>
-      <TranslateIcon sx={{ fontSize: 18, color: '#64748b' }} />
+      <TranslateIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
       <Select
         size="small"
         value={i18n.language}
@@ -23,8 +23,8 @@ export const LanguageSwitcher: React.FC = () => {
         inputProps={{ 'aria-label': t('common.language') }}
         sx={{
           fontSize: '0.8rem',
-          fontWeight: 600,
-          '& .MuiSelect-select': { py: 0.5, px: 1.25 },
+          fontWeight: 500,
+          '& .MuiSelect-select': { py: 0.35, px: 1 },
         }}
       >
         {LANGUAGE_OPTIONS.map((opt) => (
