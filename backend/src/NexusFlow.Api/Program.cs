@@ -37,6 +37,7 @@ builder.Services.AddDbContext<NexusFlowDbContext>((sp, options) =>
 builder.Services.Configure<AutoPostingAccountingOptions>(
     builder.Configuration.GetSection(AutoPostingAccountingOptions.SectionName));
 builder.Services.AddScoped<IDocumentNumberService, DocumentNumberService>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ILedgerPostingService, LedgerPostingService>();
 builder.Services.AddScoped<BomService>();
 builder.Services.AddScoped<InventoryService>();
@@ -139,7 +140,9 @@ using (var scope = app.Services.CreateScope())
     try
     {
         await DatabaseInitializer.EnsureSchemaAsync(db, allowRecreateSqlite, app.Logger);
-        await DataSeeder.SeedAsync(db);
+        var timeProvider = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+        var companyTz = CompanyTimeZoneProvider.Resolve(app.Configuration);
+        await DataSeeder.SeedAsync(db, timeProvider, companyTz);
 
         var autoPostingOpts = scope.ServiceProvider.GetRequiredService<IOptions<AutoPostingAccountingOptions>>().Value;
         var requiredAccounts = autoPostingOpts.AllRequiredAccounts();

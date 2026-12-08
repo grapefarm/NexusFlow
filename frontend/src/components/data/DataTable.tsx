@@ -97,13 +97,34 @@ export function DataTable<T>({
           </TableBody>
         ) : (
           <TableBody>
-            {rows.map((row, idx) => (
-              <TableRow
-                key={rowKey(row, idx)}
-                hover={Boolean(onRowClick)}
-                onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
-                sx={{ cursor: onRowClick ? 'pointer' : 'default' }}
-              >
+            {rows.map((row, idx) => {
+              const key = rowKey(row, idx);
+              return (
+                <TableRow
+                  key={key}
+                  data-row-key={String(key)}
+                  hover={Boolean(onRowClick)}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            onRowClick(row, idx);
+                          }
+                        }
+                      : undefined
+                  }
+                  sx={{
+                    cursor: onRowClick ? 'pointer' : 'default',
+                    '&:focus-visible': {
+                      outline: '2px solid',
+                      outlineColor: 'accent.600',
+                      outlineOffset: '-2px',
+                    },
+                  }}
+                >
                 {columns.map((col) => {
                   const content = col.render(row, idx);
                   const wrapped = col.numeric ? (
@@ -127,7 +148,8 @@ export function DataTable<T>({
                   );
                 })}
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         )}
       </Table>

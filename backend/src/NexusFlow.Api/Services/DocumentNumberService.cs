@@ -33,15 +33,18 @@ public class DocumentNumberService : IDocumentNumberService
 
     private readonly NexusFlowDbContext _db;
     private readonly TimeZoneInfo _companyTimeZone;
+    private readonly TimeProvider _timeProvider;
     private readonly Func<Task>? _sqliteSaveFaultHook;
 
     public DocumentNumberService(
         NexusFlowDbContext db,
         IConfiguration? configuration = null,
-        Func<Task>? sqliteSaveFaultHook = null)
+        Func<Task>? sqliteSaveFaultHook = null,
+        TimeProvider? timeProvider = null)
     {
         _db = db;
         _sqliteSaveFaultHook = sqliteSaveFaultHook;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _companyTimeZone = CompanyTimeZoneProvider.Resolve(configuration);
     }
 
@@ -50,7 +53,7 @@ public class DocumentNumberService : IDocumentNumberService
         if (!PrefixMap.TryGetValue(docType, out var prefix))
             throw new ArgumentException($"Unsupported document type: {docType}", nameof(docType));
 
-        var utc = utcNow ?? DateTime.UtcNow;
+        var utc = utcNow ?? _timeProvider.GetUtcNow().UtcDateTime;
         if (utc.Kind != DateTimeKind.Utc)
             utc = DateTime.SpecifyKind(utc, DateTimeKind.Utc);
 

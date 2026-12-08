@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 export interface ConfirmOptions {
   title: string;
   description: string;
+  details?: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: 'default' | 'danger';
@@ -68,6 +69,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
           <DialogContentText id="nx-confirm-desc" sx={{ color: 'text.secondary' }}>
             {options?.description}
           </DialogContentText>
+          {options?.details}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button autoFocus variant="outlined" onClick={() => settle(false)}>

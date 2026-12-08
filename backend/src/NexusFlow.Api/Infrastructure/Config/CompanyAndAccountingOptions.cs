@@ -7,10 +7,44 @@ public static class CompanyTimeZoneProvider
     public static TimeZoneInfo Resolve(IConfiguration? configuration)
     {
         var tzId = configuration?["Company:TimeZone"];
-        if (string.IsNullOrWhiteSpace(tzId))
-            tzId = DefaultTimeZoneId;
+        var isDefault = string.IsNullOrWhiteSpace(tzId);
+        var effectiveId = isDefault ? DefaultTimeZoneId : tzId!;
 
-        return TimeZoneInfo.FindSystemTimeZoneById(tzId);
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(effectiveId);
+        }
+        catch (Exception ex) when (isDefault && ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return TimeZoneInfo.CreateCustomTimeZone(
+                DefaultTimeZoneId,
+                TimeSpan.FromHours(8),
+                "Asia/Taipei (UTC+8)",
+                "Asia/Taipei (UTC+8)");
+        }
+    }
+}
+
+public static class BusinessClock
+{
+    public static DateTime GetBusinessTodayUtcDate(TimeProvider timeProvider, TimeZoneInfo companyTimeZone)
+    {
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var localNow = TimeZoneInfo.ConvertTimeFromUtc(utcNow, companyTimeZone);
+        return new DateTime(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, DateTimeKind.Utc);
+    }
+
+    public static (DateTime MonthStart, DateTime MonthEnd) GetMonthRangeUtcDates(DateTime businessToday)
+    {
+        var start = new DateTime(businessToday.Year, businessToday.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var end = start.AddMonths(1).AddDays(-1);
+        return (start, end);
+    }
+
+    public static DateTime ClampToMonth(DateTime monthStart, DateTime maxDate, int dayOffset)
+    {
+        var candidate = monthStart.AddDays(dayOffset);
+        return candidate <= maxDate ? candidate : maxDate;
     }
 }
 

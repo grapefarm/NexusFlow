@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NexusFlow.Api.Domain.Entities;
 using NexusFlow.Api.Infrastructure.Auth;
+using NexusFlow.Api.Infrastructure.Config;
 using NexusFlow.Api.Services;
 
 namespace NexusFlow.Api.Infrastructure.Data;
@@ -11,18 +12,25 @@ namespace NexusFlow.Api.Infrastructure.Data;
 /// </summary>
 public static class DataSeeder
 {
-    public static async Task SeedAsync(NexusFlowDbContext db)
+    public static async Task SeedAsync(
+        NexusFlowDbContext db,
+        TimeProvider? timeProvider = null,
+        TimeZoneInfo? companyTimeZone = null)
     {
+        var tp = timeProvider ?? TimeProvider.System;
+        var tz = companyTimeZone ?? CompanyTimeZoneProvider.Resolve(null);
+        var businessToday = BusinessClock.GetBusinessTodayUtcDate(tp, tz);
+
         if (!await db.Roles.AnyAsync())
         {
-            await SeedCoreDataAsync(db);
+            await SeedCoreDataAsync(db, businessToday);
         }
 
         await EnsureInventoryMenuAndPermissionsAsync(db);
         await EnsureInventoryAccountsAsync(db);
-        await EnsureOpeningInventoryAsync(db);
-        await EnsurePhase2DemoWorkOrderAsync(db);
-        await EnsureDocumentSequencesAlignedAsync(db);
+        await EnsureOpeningInventoryAsync(db, businessToday);
+        await EnsurePhase2DemoWorkOrderAsync(db, businessToday);
+        await EnsureDocumentSequencesAlignedAsync(db, tp);
     }
 
     private static async Task EnsureInventoryAccountsAsync(NexusFlowDbContext db)
@@ -64,7 +72,7 @@ public static class DataSeeder
         }
     }
 
-    private static async Task SeedCoreDataAsync(NexusFlowDbContext db)
+    private static async Task SeedCoreDataAsync(NexusFlowDbContext db, DateTime businessToday)
     {
 
         var roles = new List<Role>
@@ -185,10 +193,19 @@ public static class DataSeeder
             new BomComponent { ParentItemId = hubMini.Id, ChildItemId = cap470.Id, QuantityPerBatch = 200, ScrapRatePercent = 2.0m, Sequence = 30 }
         );
 
+        var (thisMonthStart, _) = BusinessClock.GetMonthRangeUtcDates(businessToday);
+        var prevMonthStart = thisMonthStart.AddMonths(-1);
+        var thisPeriod = thisMonthStart.ToString("yyyyMM");
+        var prevPeriod = prevMonthStart.ToString("yyyyMM");
+
+        var wo1Date = prevMonthStart.AddDays(24);
+        var wo2Date = prevMonthStart.AddDays(27);
+        var wo3Date = thisMonthStart;
+
         db.WorkOrders.AddRange(
-            new WorkOrder { OrderNo = "WO-202611-0001", BomItemId = speakerPro.Id, PlannedQty = 120, CompletedQty = 0m, Status = WorkOrderStatus.Released, PlannedDate = new DateTime(2026, 11, 25, 0, 0, 0, DateTimeKind.Utc), ReleasedAt = new DateTime(2026, 11, 25, 8, 0, 0, DateTimeKind.Utc), Notes = "Q4 Retail Batch — Split into 2 full batches + 20 PCS tail batch" },
-            new WorkOrder { OrderNo = "WO-202611-0002", BomItemId = hubMini.Id, PlannedQty = 250, CompletedQty = 0m, Status = WorkOrderStatus.Planned, PlannedDate = new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc), Notes = "Enterprise IoT Pilot Rollout" },
-            new WorkOrder { OrderNo = "WO-202612-0003", BomItemId = speakerPro.Id, PlannedQty = 50, CompletedQty = 50m, Status = WorkOrderStatus.Completed, PlannedDate = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), ReleasedAt = new DateTime(2026, 12, 1, 1, 0, 0, DateTimeKind.Utc), CompletedAt = new DateTime(2026, 12, 1, 6, 30, 0, DateTimeKind.Utc), Notes = "Standard single-batch build" }
+            new WorkOrder { OrderNo = $"WO-{prevPeriod}-0001", BomItemId = speakerPro.Id, PlannedQty = 120, CompletedQty = 0m, Status = WorkOrderStatus.Released, PlannedDate = wo1Date, ReleasedAt = wo1Date.AddHours(8), Notes = "Q4 Retail Batch — Split into 2 full batches + 20 PCS tail batch" },
+            new WorkOrder { OrderNo = $"WO-{prevPeriod}-0002", BomItemId = hubMini.Id, PlannedQty = 250, CompletedQty = 0m, Status = WorkOrderStatus.Planned, PlannedDate = wo2Date, Notes = "Enterprise IoT Pilot Rollout" },
+            new WorkOrder { OrderNo = $"WO-{thisPeriod}-0003", BomItemId = speakerPro.Id, PlannedQty = 50, CompletedQty = 50m, Status = WorkOrderStatus.Completed, PlannedDate = wo3Date, ReleasedAt = wo3Date.AddHours(1), CompletedAt = wo3Date.AddHours(6), Notes = "Standard single-batch build" }
         );
 
         var accounts = new List<LedgerAccount>
@@ -199,15 +216,18 @@ public static class DataSeeder
         };
         db.LedgerAccounts.AddRange(accounts);
 
+        // 8 seeded ledger rows across 2 months: 4 in previous month (cross-month opening balance) + 4 in current month (visible on default Ledger view).
         db.LedgerEntries.AddRange(
-            new LedgerEntry { AccountNo = "1102", VoucherDate = new DateTime(2026, 11, 2, 0, 0, 0, DateTimeKind.Utc), VoucherNo = "JV-20261102-001", DeptCode = "FIN01", DeptName = "Treasury", CounterpartyCode = "C-ALPHA", CounterpartyName = "Alpha Retail Group", Summary = "Customer wire settlement for Q4 smart speaker shipment", Currency = "USD", ForeignDebit = 12500m, ForeignCredit = 0m, LocalDebit = 400000m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
-            new LedgerEntry { AccountNo = "1102", VoucherDate = new DateTime(2026, 11, 5, 0, 0, 0, DateTimeKind.Utc), VoucherNo = "PV-20261105-014", DeptCode = "OPS02", DeptName = "Procurement", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Wire payment for DSP IC batch #DSP-2026B", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 3200m, LocalDebit = 0m, LocalCredit = 102400m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
-            new LedgerEntry { AccountNo = "1102", VoucherDate = new DateTime(2026, 11, 14, 0, 0, 0, DateTimeKind.Utc), VoucherNo = "PV-20261114-008", DeptCode = "ENG01", DeptName = "Platform Eng", CounterpartyCode = "V-CLOUD", CounterpartyName = "CloudScale Inc.", Summary = "Monthly Kubernetes & managed PostgreSQL cluster billing", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 980m, LocalDebit = 0m, LocalCredit = 31360m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
-            new LedgerEntry { AccountNo = "5101", VoucherDate = new DateTime(2026, 11, 3, 0, 0, 0, DateTimeKind.Utc), VoucherNo = "MV-20261103-002", DeptCode = "MFG01", DeptName = "Assembly Line A", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Material issue for WO-202611-0001 (120 PCS Nexus Smart Speaker Pro)", Currency = "USD", ForeignDebit = 3850m, ForeignCredit = 0m, LocalDebit = 123200m, LocalCredit = 0m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
-            new LedgerEntry { AccountNo = "5101", VoucherDate = new DateTime(2026, 11, 10, 0, 0, 0, DateTimeKind.Utc), VoucherNo = "MV-20261110-009", DeptCode = "MFG02", DeptName = "SMT Line B", CounterpartyCode = "V-ALUM", CounterpartyName = "PrecisionCNC Co.", Summary = "CNC anodized aluminum shell consumption & scrap adjustment", Currency = "USD", ForeignDebit = 1480m, ForeignCredit = 0m, LocalDebit = 47360m, LocalCredit = 0m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
-            new LedgerEntry { AccountNo = "5101", VoucherDate = new DateTime(2026, 11, 18, 0, 0, 0, DateTimeKind.Utc), VoucherNo = "MV-20261118-004", DeptCode = "MFG01", DeptName = "Assembly Line A", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Return unused Low-ESR capacitors to main warehouse", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 210m, LocalDebit = 0m, LocalCredit = 6720m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
-            new LedgerEntry { AccountNo = "6201", VoucherDate = new DateTime(2026, 11, 6, 0, 0, 0, DateTimeKind.Utc), VoucherNo = "EV-20261106-003", DeptCode = "ENG01", DeptName = "Platform Eng", CounterpartyCode = "V-CLOUD", CounterpartyName = "CloudScale Inc.", Summary = "Staging & Production PostgreSQL HA cluster + automated backups", Currency = "USD", ForeignDebit = 980m, ForeignCredit = 0m, LocalDebit = 31360m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
-            new LedgerEntry { AccountNo = "6201", VoucherDate = new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc), VoucherNo = "EV-20261120-011", DeptCode = "ENG02", DeptName = "QA & Security", CounterpartyCode = "V-SEC", CounterpartyName = "SentinelScan Labs", Summary = "Annual penetration test & CI/CD container vulnerability scanner", Currency = "USD", ForeignDebit = 1500m, ForeignCredit = 0m, LocalDebit = 48000m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" }
+            // Previous month (4 vouchers / 4 rows)
+            new LedgerEntry { AccountNo = "1102", VoucherDate = prevMonthStart.AddDays(1), VoucherNo = $"JV-{prevPeriod}-0001", DeptCode = "FIN01", DeptName = "Treasury", CounterpartyCode = "C-ALPHA", CounterpartyName = "Alpha Retail Group", Summary = "Customer wire settlement for Q4 smart speaker shipment", Currency = "USD", ForeignDebit = 12500m, ForeignCredit = 0m, LocalDebit = 400000m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            new LedgerEntry { AccountNo = "1102", VoucherDate = prevMonthStart.AddDays(4), VoucherNo = $"PV-{prevPeriod}-0014", DeptCode = "OPS02", DeptName = "Procurement", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Wire payment for DSP IC batch #DSP-2026B", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 3200m, LocalDebit = 0m, LocalCredit = 102400m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            new LedgerEntry { AccountNo = "5101", VoucherDate = prevMonthStart.AddDays(9), VoucherNo = $"MV-{prevPeriod}-0009", DeptCode = "MFG02", DeptName = "SMT Line B", CounterpartyCode = "V-ALUM", CounterpartyName = "PrecisionCNC Co.", Summary = "CNC anodized aluminum shell consumption & scrap adjustment", Currency = "USD", ForeignDebit = 1480m, ForeignCredit = 0m, LocalDebit = 47360m, LocalCredit = 0m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
+            new LedgerEntry { AccountNo = "6201", VoucherDate = prevMonthStart.AddDays(17), VoucherNo = $"EV-{prevPeriod}-0011", DeptCode = "ENG02", DeptName = "QA & Security", CounterpartyCode = "V-SEC", CounterpartyName = "SentinelScan Labs", Summary = "Annual penetration test & CI/CD container vulnerability scanner", Currency = "USD", ForeignDebit = 1500m, ForeignCredit = 0m, LocalDebit = 48000m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            // Current month (4 vouchers / 4 rows, clamped to [thisMonthStart, businessToday])
+            new LedgerEntry { AccountNo = "1102", VoucherDate = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 0), VoucherNo = $"JV-{thisPeriod}-0001", DeptCode = "ENG01", DeptName = "Platform Eng", CounterpartyCode = "V-CLOUD", CounterpartyName = "CloudScale Inc.", Summary = "Monthly Kubernetes & managed PostgreSQL cluster billing", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 980m, LocalDebit = 0m, LocalCredit = 31360m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" },
+            new LedgerEntry { AccountNo = "5101", VoucherDate = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 1), VoucherNo = $"MV-{thisPeriod}-0002", DeptCode = "MFG01", DeptName = "Assembly Line A", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = $"Material issue for WO-{prevPeriod}-0001 (120 PCS Nexus Smart Speaker Pro)", Currency = "USD", ForeignDebit = 3850m, ForeignCredit = 0m, LocalDebit = 123200m, LocalCredit = 0m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
+            new LedgerEntry { AccountNo = "5101", VoucherDate = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 2), VoucherNo = $"MV-{thisPeriod}-0004", DeptCode = "MFG01", DeptName = "Assembly Line A", CounterpartyCode = "V-SILICON", CounterpartyName = "SiliconWave Semi", Summary = "Return unused Low-ESR capacitors to main warehouse", Currency = "USD", ForeignDebit = 0m, ForeignCredit = 210m, LocalDebit = 0m, LocalCredit = 6720m, CreatorName = "Maya Lin", ConfirmerName = "Jordan Wu" },
+            new LedgerEntry { AccountNo = "6201", VoucherDate = BusinessClock.ClampToMonth(thisMonthStart, businessToday, 3), VoucherNo = $"EV-{thisPeriod}-0003", DeptCode = "ENG01", DeptName = "Platform Eng", CounterpartyCode = "V-CLOUD", CounterpartyName = "CloudScale Inc.", Summary = "Staging & Production PostgreSQL HA cluster + automated backups", Currency = "USD", ForeignDebit = 980m, ForeignCredit = 0m, LocalDebit = 31360m, LocalCredit = 0m, CreatorName = "Jordan Wu", ConfirmerName = "Alex Chen" }
         );
 
         await db.SaveChangesAsync();
@@ -252,10 +272,13 @@ public static class DataSeeder
         }
     }
 
-    private static async Task EnsureOpeningInventoryAsync(NexusFlowDbContext db)
+    private static async Task EnsureOpeningInventoryAsync(NexusFlowDbContext db, DateTime businessToday)
     {
         if (await db.InventoryBalances.AnyAsync())
             return;
+
+        var (thisMonthStart, _) = BusinessClock.GetMonthRangeUtcDates(businessToday);
+        var prevPeriod = thisMonthStart.AddMonths(-1).ToString("yyyyMM");
 
         // Deliberately set some raw materials (e.g. IC-DSP-880, CAP-470UF, PCB-MCU-M4) below typical
         // batch demand so Phase 3 MRP shortage calculations demonstrate real material deficits.
@@ -284,35 +307,36 @@ public static class DataSeeder
                 InventoryTxnType.Opening,
                 qty,
                 workOrderId: null,
-                refNo: "OPENING-202612",
+                refNo: $"OPENING-{prevPeriod}",
                 createdBy: "seed");
         }
     }
 
-    private static async Task EnsurePhase2DemoWorkOrderAsync(NexusFlowDbContext db)
+    private static async Task EnsurePhase2DemoWorkOrderAsync(NexusFlowDbContext db, DateTime businessToday)
     {
-        if (await db.WorkOrders.AnyAsync(w => w.OrderNo == "WO-202612-0004"))
+        if (await db.WorkOrders.AnyAsync(w => w.OrderNo.EndsWith("-0004")))
             return;
 
         var speaker = await db.BomItems.AsNoTracking().FirstOrDefaultAsync(i => i.ItemCode == "NX-SPK-PRO");
         if (speaker is null)
             return;
 
+        var period = businessToday.ToString("yyyyMM");
         db.WorkOrders.Add(new WorkOrder
         {
-            OrderNo = "WO-202612-0004",
+            OrderNo = $"WO-{period}-0004",
             BomItemId = speaker.Id,
             PlannedQty = 20m,
             CompletedQty = 0m,
             Status = WorkOrderStatus.Released,
-            PlannedDate = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc),
-            ReleasedAt = new DateTime(2026, 12, 2, 1, 0, 0, DateTimeKind.Utc),
+            PlannedDate = businessToday,
+            ReleasedAt = businessToday.AddHours(1),
             Notes = "Small batch ready for issue & completion demo"
         });
         await db.SaveChangesAsync();
     }
 
-    private static async Task EnsureDocumentSequencesAlignedAsync(NexusFlowDbContext db)
+    private static async Task EnsureDocumentSequencesAlignedAsync(NexusFlowDbContext db, TimeProvider tp)
     {
         var maxByKey = new Dictionary<(string DocType, string Period), int>();
 
@@ -341,10 +365,17 @@ public static class DataSeeder
             RecordDocNo(dt, r.RefNo);
         }
 
+        var voucherNos = await db.LedgerEntries
+            .AsNoTracking()
+            .Where(e => e.VoucherNo.StartsWith("JV-"))
+            .Select(e => e.VoucherNo)
+            .ToListAsync();
+        foreach (var v in voucherNos) RecordDocNo(DocumentDocType.JournalVoucher, v);
+
         if (maxByKey.Count == 0) return;
 
         var existing = await db.DocumentSequences.ToListAsync();
-        var now = DateTime.UtcNow;
+        var now = tp.GetUtcNow().UtcDateTime;
         var changed = false;
 
         foreach (var ((docType, period), maxSeq) in maxByKey)

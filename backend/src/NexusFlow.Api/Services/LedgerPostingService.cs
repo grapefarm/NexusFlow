@@ -50,16 +50,19 @@ public class LedgerPostingService : ILedgerPostingService
     private readonly IDocumentNumberService _documentNumberService;
     private readonly AutoPostingAccountingOptions _accountingOptions;
     private readonly TimeZoneInfo _companyTimeZone;
+    private readonly TimeProvider _timeProvider;
 
     public LedgerPostingService(
         NexusFlowDbContext db,
         IDocumentNumberService documentNumberService,
         IOptions<AutoPostingAccountingOptions> accountingOptions,
-        IConfiguration? configuration = null)
+        IConfiguration? configuration = null,
+        TimeProvider? timeProvider = null)
     {
         _db = db;
         _documentNumberService = documentNumberService;
         _accountingOptions = accountingOptions.Value;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _companyTimeZone = CompanyTimeZoneProvider.Resolve(configuration);
     }
 
@@ -285,9 +288,9 @@ public class LedgerPostingService : ILedgerPostingService
         };
     }
 
-    private static DateTime NormalizeUtc(DateTime? utcNow)
+    private DateTime NormalizeUtc(DateTime? utcNow)
     {
-        var utc = utcNow ?? DateTime.UtcNow;
+        var utc = utcNow ?? _timeProvider.GetUtcNow().UtcDateTime;
         return utc.Kind == DateTimeKind.Utc ? utc : DateTime.SpecifyKind(utc, DateTimeKind.Utc);
     }
 
