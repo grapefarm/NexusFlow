@@ -4,7 +4,7 @@
 
 **Live Demo:** https://nexusflow-a5rl.onrender.com/ · **API Docs (Swagger):** https://nexusflow-a5rl.onrender.com/swagger
 
-A full-stack **Operations, Manufacturing (BOM/MRP), Financial Ledger, and RBAC Audit Platform** built with **.NET 8**, **Entity Framework Core**, **PostgreSQL / SQLite**, and **React + TypeScript + MUI**.
+A full-stack **Operations, Manufacturing (BOM/MRP), Financial Ledger, and RBAC Audit Platform** built with **.NET 10**, **Entity Framework Core**, **PostgreSQL / SQLite**, and **React + TypeScript + MUI**.
 
 ## Live Demo
 
@@ -26,7 +26,7 @@ A full-stack **Operations, Manufacturing (BOM/MRP), Financial Ledger, and RBAC A
 
 ```mermaid
 flowchart LR
-    Web["React 18 + TypeScript + MUI\n(Vite SPA)"] -->|JWT Bearer REST| Api[".NET 8 Web API\n(Controllers & Services)"]
+    Web["React 18 + TypeScript + MUI\n(Vite SPA)"] -->|JWT Bearer REST| Api[".NET 10 Web API\n(Controllers & Services)"]
     Api --> Interceptor["EF Core AuditSaveChangesInterceptor\n(Field-Level Old/New JSON Diff)"]
     Interceptor --> Db[("PostgreSQL 16 (Docker)\nor SQLite (Local Dev)")]
     Api --> Excel["ClosedXML Engine\n(.xlsx Ledger Export)"]
@@ -86,7 +86,7 @@ flowchart LR
 
 ## Quick Start (Zero-Config Local Dev)
 
-### 1. Start Backend (.NET 8 API + Auto-Seeded SQLite)
+### 1. Start Backend (.NET 10 API + Auto-Seeded SQLite)
 ```bash
 cd backend
 dotnet test
@@ -134,7 +134,7 @@ Web UI: `http://localhost:8080` · API: `http://localhost:5088`
 
 See the **CI** badge at the top of this README for live build and test status on `main`.
 
-### Backend (.NET 8 + xUnit)
+### Backend (.NET 10 + xUnit)
 
 ```bash
 cd backend
