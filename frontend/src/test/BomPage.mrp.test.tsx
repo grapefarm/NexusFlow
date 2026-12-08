@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n';
@@ -169,7 +170,9 @@ describe('BomPage MRP selection & shortage highlight', () => {
         <ThemeProvider theme={createNexusTheme({ density: 'compact', locale: 'en' })}>
           <ToastProvider>
             <ConfirmProvider>
-              <BomPage />
+              <MemoryRouter>
+                <BomPage />
+              </MemoryRouter>
             </ConfirmProvider>
           </ToastProvider>
         </ThemeProvider>

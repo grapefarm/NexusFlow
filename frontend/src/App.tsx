@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-route
 import { CircularProgress, Box } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { OnboardingProvider } from './context/OnboardingContext';
 import { ToastProvider, useToast } from './components/feedback/ToastProvider';
 import { ConfirmProvider } from './components/feedback/ConfirmProvider';
 import { registerApiErrorHandler, registerUnauthorizedHandler } from './services/api';
@@ -68,7 +69,8 @@ export function App() {
     <ToastProvider>
       <ConfirmProvider>
         <AuthProvider>
-          <BrowserRouter>
+          <OnboardingProvider>
+            <BrowserRouter>
             <SessionWatcher />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
@@ -140,7 +142,8 @@ export function App() {
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
-          </BrowserRouter>
+            </BrowserRouter>
+          </OnboardingProvider>
         </AuthProvider>
       </ConfirmProvider>
     </ToastProvider>

@@ -42,8 +42,59 @@
     "kpiActiveWorkOrders": "進行中工單",
     "kpiLedgerVouchers": "總帳傳票筆數",
     "kpiAuditEvents": "審計追蹤事件",
+    "kpiMrpShortage": "MRP 缺料品項",
+    "shortageErrorTooltip": "目前無法試算 MRP 缺料，請稍後再試。",
+    "colModule": "功能模組",
+    "colRoute": "路徑",
+    "colActions": "操作",
+    "emptyWorkOrdersHint": "目前還沒有進行中工單，從上方的新手任務開始吧！",
+    "emptyShortcutsHint": "尚無置頂捷徑。",
     "pinnedShortcuts": "個人置頂捷徑（依使用者儲存）",
     "open": "開啟"
+  },
+  "onboarding": {
+    "title": "新手引導任務",
+    "subtitle": "帶您一步步體驗從 BOM 展開到總帳過帳的完整製造流程。",
+    "progress": "{{done}}/{{total}} 完成",
+    "nextStep": "下一步",
+    "go": "前往",
+    "collapse": "收合",
+    "expand": "展開",
+    "dismiss": "關閉任務",
+    "openEntry": "新手任務",
+    "resetBtn": "重設進度",
+    "resetTitle": "確定重設新手任務進度？",
+    "resetDesc": "只會清除瀏覽器本機的任務勾選紀錄，不會異動任何系統資料。",
+    "resetConfirm": "確認重設",
+    "completeTitle": "太棒了，已完成全部 {{total}} 項任務！",
+    "completeDesc": "您已完整走過 NexusFlow 從製造排程到自動會計分錄的核心流程。",
+    "completeReplayHint": "想再體驗一次？可以重設進度。",
+    "steps": {
+      "view_bom": {
+        "title": "查看一個成品的 BOM 展開",
+        "desc": "選擇成品料號或點擊「BOM 展開」，檢視多階用料結構與標準成本。"
+      },
+      "create_wo": {
+        "title": "建立一張工單",
+        "desc": "在 BOM 展開區上方點擊「建立製造工單」，新增一張已排程工單。"
+      },
+      "release_wo": {
+        "title": "發放工單",
+        "desc": "將「已排程」工單發放為「已發放」，準備進行領料作業。"
+      },
+      "issue_wo": {
+        "title": "發料",
+        "desc": "為已發放工單執行發料，扣減原料庫存並自動過帳 WIP 分錄。"
+      },
+      "complete_wo": {
+        "title": "完工入庫",
+        "desc": "輸入完工數量並確認入庫，記錄成品庫存與製成品總帳分錄。"
+      },
+      "view_ledger_auto": {
+        "title": "到總帳查看自動產生的傳票",
+        "desc": "前往總帳明細報表，查看由製造作業自動拋轉產生的會計傳票。"
+      }
+    }
   },
   "bom": {
     "finishedSku": "成品料號",

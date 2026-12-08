@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AppBar,
   Box,
+  Button,
   Chip,
   Drawer,
   IconButton,
@@ -32,6 +33,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useDensity } from '../context/DensityContext';
+import { useOnboarding } from '../context/OnboardingContext';
 import { tokens } from '../theme/tokens';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
@@ -65,6 +67,7 @@ const renderMenuIcon = (name: string) => {
 export const AppLayout: React.FC = () => {
   const { user, logout } = useAuth();
   const { density, toggleDensity } = useDensity();
+  const { hasQuestAccess, dismissed, reopen } = useOnboarding();
   const { t } = useTranslation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -255,6 +258,20 @@ export const AppLayout: React.FC = () => {
             </Box>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              {hasQuestAccess && dismissed && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => {
+                    reopen();
+                    if (location.pathname !== '/') {
+                      navigate('/');
+                    }
+                  }}
+                >
+                  {t('onboarding.openEntry')}
+                </Button>
+              )}
               <LanguageSwitcher />
               <Tooltip
                 title={`${t('common.density')}: ${

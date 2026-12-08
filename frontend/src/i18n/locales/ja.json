@@ -42,8 +42,59 @@
     "kpiActiveWorkOrders": "進行中の製造指図",
     "kpiLedgerVouchers": "元帳伝票件数",
     "kpiAuditEvents": "監査イベント数",
+    "kpiMrpShortage": "MRP不足品目",
+    "shortageErrorTooltip": "現在MRP不足数を計算できません。しばらくしてから再度お試しください。",
+    "colModule": "モジュール",
+    "colRoute": "ルート",
+    "colActions": "操作",
+    "emptyWorkOrdersHint": "進行中の製造指図はまだありません。上のスタートガイドから始めましょう！",
+    "emptyShortcutsHint": "ピン留めされたショートカットはありません。",
     "pinnedShortcuts": "ピン留めショートカット（ユーザー別保存）",
     "open": "開く"
+  },
+  "onboarding": {
+    "title": "スタートガイド",
+    "subtitle": "BOM展開から総勘定元帳への自動転記まで、一連の製造フローを体験しましょう。",
+    "progress": "{{done}}/{{total}} 完了",
+    "nextStep": "次へ",
+    "go": "移動",
+    "collapse": "折りたたむ",
+    "expand": "展開",
+    "dismiss": "閉じる",
+    "openEntry": "ガイド",
+    "resetBtn": "進捗をリセット",
+    "resetTitle": "ガイドの進捗をリセットしますか？",
+    "resetDesc": "ブラウザに保存されたチェック履歴のみをクリアします。業務データは変更されません。",
+    "resetConfirm": "リセットする",
+    "completeTitle": "おめでとうございます！全 {{total}} ステップを完了しました！",
+    "completeDesc": "BOM展開から製造指図、払出、完成入庫、自動仕訳までの一連の流れを体験しました。",
+    "completeReplayHint": "もう一度体験したい場合は、進捗をリセットできます。",
+    "steps": {
+      "view_bom": {
+        "title": "製品SKUのBOM展開を確認する",
+        "desc": "製品SKUを選択するか「BOM展開」をクリックして、多段階構成と標準原価を確認しましょう。"
+      },
+      "create_wo": {
+        "title": "製造指図を作成する",
+        "desc": "BOM展開エリアから「製造指図を作成」をクリックして新しい指図を作成します。"
+      },
+      "release_wo": {
+        "title": "製造指図を発行する",
+        "desc": "「計画済」の製造指図を発行し、資材払出ができる状態にします。"
+      },
+      "issue_wo": {
+        "title": "資材を払い出す",
+        "desc": "発行済の製造指図に対して資材払出を実行し、在庫引落・WIP仕訳を計上します。"
+      },
+      "complete_wo": {
+        "title": "完成入庫を行う",
+        "desc": "完成数量を入力して入庫を確定し、製品在庫と製品仕訳を計上します。"
+      },
+      "view_ledger_auto": {
+        "title": "総勘定元帳で自動転記伝票を確認する",
+        "desc": "総勘定元帳を開き、製造処理から自動生成された仕訳伝票を確認しましょう。"
+      }
+    }
   },
   "bom": {
     "finishedSku": "製品SKU",

@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -30,6 +31,7 @@ import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '../services/api';
+import { emitOnboardingStep } from '../onboarding/events';
 import { PageGrid } from '../components/PageGrid';
 import { StatusPill } from '../components/data/StatusPill';
 import { useToast } from '../components/feedback/ToastProvider';
@@ -96,8 +98,12 @@ const renderTree = (node: BomTreeNode, t: TFunction, locale: string) => (
 
 export const BomPage: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const location = useLocation();
   const toast = useToast();
   const confirm = useConfirm();
+  const mrpCardRef = useRef<HTMLDivElement | null>(null);
+  const mrpAutoTriggeredRef = useRef(false);
+  const [mrpHighlighted, setMrpHighlighted] = useState(false);
   const [items, setItems] = useState<BomItem[]>([]);
   const [selectedItemId, setSelectedItemId] = useState<number>(0);
   const [plannedQty, setPlannedQty] = useState<number>(120);
@@ -111,7 +117,7 @@ export const BomPage: React.FC = () => {
   const [selectedWoIds, setSelectedWoIds] = useState<number[]>([]);
   const [mrpResult, setMrpResult] = useState<MrpShortageResponse | null>(null);
 
-  const loadExplosion = useCallback(async (itemId: number, qty: number) => {
+  const loadExplosion = useCallback(async (itemId: number, qty: number, userInitiated = false) => {
     if (!itemId) return;
     try {
       const [expRes, costRes] = await Promise.all([
@@ -120,6 +126,9 @@ export const BomPage: React.FC = () => {
       ]);
       setExplosion(expRes.data);
       setStandardCostInfo(costRes.data);
+      if (userInitiated) {
+        emitOnboardingStep('view_bom');
+      }
     } catch {
       // Handled by global API error interceptor
     }
@@ -168,6 +177,7 @@ export const BomPage: React.FC = () => {
         { meta: { handled: true } }
       );
       toast.success(t('toast.woCreated', { woNo: data.orderNo }));
+      emitOnboardingStep('create_wo');
       await loadWorkOrders();
     } catch (err: unknown) {
       toast.error(formatWorkOrderError(err));
@@ -218,6 +228,9 @@ export const BomPage: React.FC = () => {
       const toastKey =
         action === 'release' ? 'toast.woReleased' : action === 'cancel' ? 'toast.woCancelled' : 'toast.woClosed';
       toast.success(t(toastKey, { woNo: wo.orderNo }));
+      if (action === 'release') {
+        emitOnboardingStep('release_wo');
+      }
       await loadWorkOrders();
     } catch (err: unknown) {
       toast.error(formatWorkOrderError(err));
@@ -236,6 +249,7 @@ export const BomPage: React.FC = () => {
     try {
       await api.post(`/bom/work-orders/${wo.id}/issue`, undefined, { meta: { handled: true } });
       toast.success(t('toast.woIssued', { woNo: wo.orderNo }));
+      emitOnboardingStep('issue_wo');
       await loadWorkOrders();
     } catch (err: unknown) {
       toast.error(formatWorkOrderError(err));
@@ -269,6 +283,7 @@ export const BomPage: React.FC = () => {
       setCompleteTarget(null);
       setCompleteError('');
       toast.success(t('toast.woCompleted', { woNo: completedOrderNo }));
+      emitOnboardingStep('complete_wo');
       await loadWorkOrders();
     } catch (err: unknown) {
       setCompleteError(formatWorkOrderError(err));
@@ -304,6 +319,31 @@ export const BomPage: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (location.hash !== '#mrp' || mrpAutoTriggeredRef.current || mrpResult) return;
+    const ids = activeWorkOrders.map((w) => w.id).slice(0, 50);
+    if (ids.length === 0) return;
+    mrpAutoTriggeredRef.current = true;
+    setSelectedWoIds(ids);
+    api
+      .post<MrpShortageResponse>('/mrp/shortage', { workOrderIds: ids })
+      .then((res) => setMrpResult(res.data))
+      .catch(() => {});
+  }, [location.hash, activeWorkOrders, mrpResult]);
+
+  useEffect(() => {
+    if (location.hash !== '#mrp' || !mrpResult || !mrpCardRef.current) return;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    mrpCardRef.current.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    if (reducedMotion) return;
+    setMrpHighlighted(true);
+    const timer = setTimeout(() => setMrpHighlighted(false), 1000);
+    return () => clearTimeout(timer);
+  }, [location.hash, mrpResult]);
+
   return (
     <Stack spacing={3}>
       <Card>
@@ -318,7 +358,7 @@ export const BomPage: React.FC = () => {
                 onChange={(e) => {
                   const id = Number(e.target.value);
                   setSelectedItemId(id);
-                  loadExplosion(id, plannedQty);
+                  loadExplosion(id, plannedQty, true);
                 }}
               >
                 {items.map((item) => (
@@ -345,7 +385,7 @@ export const BomPage: React.FC = () => {
             <Button
               variant="contained"
               startIcon={<CalculateIcon />}
-              onClick={() => loadExplosion(selectedItemId, plannedQty)}
+              onClick={() => loadExplosion(selectedItemId, plannedQty, true)}
               sx={{ textTransform: 'none', fontWeight: 700 }}
             >
               {t('bom.explodeBom')}
@@ -617,7 +657,18 @@ export const BomPage: React.FC = () => {
       </Card>
 
       {mrpResult && (
-        <Card>
+        <Card
+          id="mrp"
+          ref={mrpCardRef}
+          sx={{
+            borderColor: mrpHighlighted ? 'accent.600' : 'divider',
+            boxShadow: mrpHighlighted ? (th) => `0 0 0 2px ${th.palette.accent[600]}` : undefined,
+            transition: 'border-color 250ms ease, box-shadow 250ms ease',
+            '@media (prefers-reduced-motion: reduce)': {
+              transition: 'none',
+            },
+          }}
+        >
           <CardContent>
             <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5} sx={{ mb: 1.5 }}>
               <Box>
