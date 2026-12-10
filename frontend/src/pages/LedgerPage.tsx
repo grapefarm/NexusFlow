@@ -27,6 +27,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { emitOnboardingStep } from '../onboarding/events';
 import { StatusPill } from '../components/data/StatusPill';
@@ -47,10 +48,21 @@ export const getCurrentMonthRange = (now = new Date()): { dateFrom: string; date
   return { dateFrom: formatLocalYmd(start), dateTo: formatLocalYmd(end) };
 };
 
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export const LedgerPage: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const [searchParams] = useSearchParams();
   const toast = useToast();
-  const [initialRange] = useState(() => getCurrentMonthRange());
+  const [initialRange] = useState(() => {
+    const fallback = getCurrentMonthRange();
+    const paramFrom = searchParams.get('dateFrom');
+    const paramTo = searchParams.get('dateTo');
+    return {
+      dateFrom: paramFrom && YMD_RE.test(paramFrom) ? paramFrom : fallback.dateFrom,
+      dateTo: paramTo && YMD_RE.test(paramTo) ? paramTo : fallback.dateTo,
+    };
+  });
   const [accounts, setAccounts] = useState<LedgerAccountOption[]>([]);
   const [accountFrom, setAccountFrom] = useState('1102');
   const [accountTo, setAccountTo] = useState('6201');

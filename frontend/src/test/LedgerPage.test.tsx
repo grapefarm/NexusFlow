@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { I18nextProvider } from 'react-i18next';
 import { ThemeProvider } from '@mui/material';
+import { MemoryRouter } from 'react-router-dom';
 import i18n from '../i18n';
 import { LedgerPage, getCurrentMonthRange } from '../pages/LedgerPage';
 import { createNexusTheme } from '../theme/createNexusTheme';
@@ -82,7 +83,9 @@ describe('LedgerPage auto-posted voucher rendering', () => {
     render(
       <ThemeProvider theme={createNexusTheme({ density: 'compact', locale: 'en' })}>
         <I18nextProvider i18n={i18n}>
-          <LedgerPage />
+          <MemoryRouter>
+            <LedgerPage />
+          </MemoryRouter>
         </I18nextProvider>
       </ThemeProvider>
     );
@@ -151,7 +154,9 @@ describe('LedgerPage auto-posted voucher rendering', () => {
     const { unmount } = render(
       <ThemeProvider theme={createNexusTheme({ density: 'compact', locale: 'en' })}>
         <I18nextProvider i18n={i18n}>
-          <LedgerPage />
+          <MemoryRouter>
+            <LedgerPage />
+          </MemoryRouter>
         </I18nextProvider>
       </ThemeProvider>
     );
@@ -199,7 +204,9 @@ describe('LedgerPage auto-posted voucher rendering', () => {
     render(
       <ThemeProvider theme={createNexusTheme({ density: 'compact', locale: 'en' })}>
         <I18nextProvider i18n={i18n}>
-          <LedgerPage />
+          <MemoryRouter>
+            <LedgerPage />
+          </MemoryRouter>
         </I18nextProvider>
       </ThemeProvider>
     );
@@ -260,7 +267,9 @@ describe('LedgerPage auto-posted voucher rendering', () => {
     render(
       <ThemeProvider theme={createNexusTheme({ density: 'compact', locale: 'en' })}>
         <I18nextProvider i18n={i18n}>
-          <LedgerPage />
+          <MemoryRouter>
+            <LedgerPage />
+          </MemoryRouter>
         </I18nextProvider>
       </ThemeProvider>
     );

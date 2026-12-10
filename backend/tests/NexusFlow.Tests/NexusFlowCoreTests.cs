@@ -1,13 +1,17 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
+using NexusFlow.Api.Controllers;
 using NexusFlow.Api.Domain.Entities;
 using NexusFlow.Api.DTOs;
 using NexusFlow.Api.Infrastructure.Auth;
@@ -684,7 +688,11 @@ public class NexusFlowCoreTests
 
         var badQtyRes = await client.PostAsJsonAsync($"/api/bom/work-orders/{demoWo.Id}/complete", new CompleteWorkOrderRequest(0m));
         Assert.Equal(HttpStatusCode.BadRequest, badQtyRes.StatusCode);
-        Assert.Contains("INVALID_QTY", await badQtyRes.Content.ReadAsStringAsync());
+        var badQtyProblem = await badQtyRes.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.NotNull(badQtyProblem);
+        Assert.Equal(400, badQtyProblem!.Status);
+        Assert.True(badQtyProblem.Errors.ContainsKey("Qty"));
+        Assert.NotEmpty(badQtyProblem.Errors["Qty"]);
     });
 
     [Fact]
@@ -1915,12 +1923,109 @@ public class NexusFlowCoreTests
                     notes = "invalid qty test"
                 });
                 Assert.Equal(HttpStatusCode.BadRequest, createRes.StatusCode);
+                var createProblem = await createRes.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+                Assert.NotNull(createProblem);
+                Assert.True(createProblem!.Errors.ContainsKey("PlannedQty"));
 
                 var completeRes = await client.PostAsJsonAsync($"/api/bom/work-orders/{wo4.Id}/complete", new
                 {
                     qty = badQty
                 });
                 Assert.Equal(HttpStatusCode.BadRequest, completeRes.StatusCode);
+                var completeProblem = await completeRes.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+                Assert.NotNull(completeProblem);
+                Assert.Equal(400, completeProblem!.Status);
+                Assert.True(completeProblem.Errors.ContainsKey("Qty"));
+                Assert.NotEmpty(completeProblem.Errors["Qty"]);
             }
         });
+
+    [Fact]
+    public async Task Dashboard_GetSummary_CountsDistinctCurrentMonthVouchers_WithTaipeiBoundary()
+    {
+        var fixedUtc = new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
+        var fakeTp = new FixedTimeProvider(fixedUtc);
+        var (db, conn) = await CreateSeededDbAsync(fakeTp);
+        await using var _ = conn;
+        await using var __ = db;
+
+        // Taipei 2026-12-01 00:30 == 2026-11-30 16:30 UTC (must count in Dec)
+        db.LedgerEntries.AddRange(
+            new LedgerEntry
+            {
+                AccountNo = "1102",
+                VoucherDate = new DateTime(2026, 11, 30, 16, 30, 0, DateTimeKind.Utc),
+                VoucherNo = "JV-202612-TPE1",
+                DeptCode = "FIN01",
+                DeptName = "Treasury",
+                CounterpartyCode = "C-TEST",
+                CounterpartyName = "Test",
+                Summary = "Taipei Dec 1 00:30 debit",
+                Currency = "TWD",
+                LocalDebit = 100m,
+                LocalCredit = 0m,
+                CreatorName = "Admin",
+                ConfirmerName = "Admin"
+            },
+            new LedgerEntry
+            {
+                AccountNo = "4101",
+                VoucherDate = new DateTime(2026, 11, 30, 16, 30, 0, DateTimeKind.Utc),
+                VoucherNo = "JV-202612-TPE1",
+                DeptCode = "FIN01",
+                DeptName = "Treasury",
+                CounterpartyCode = "C-TEST",
+                CounterpartyName = "Test",
+                Summary = "Taipei Dec 1 00:30 credit",
+                Currency = "TWD",
+                LocalDebit = 0m,
+                LocalCredit = 100m,
+                CreatorName = "Admin",
+                ConfirmerName = "Admin"
+            },
+            // Taipei 2026-11-30 23:30 == 2026-11-30 15:30 UTC (must NOT count in Dec)
+            new LedgerEntry
+            {
+                AccountNo = "1102",
+                VoucherDate = new DateTime(2026, 11, 30, 15, 30, 0, DateTimeKind.Utc),
+                VoucherNo = "JV-202611-TPE0",
+                DeptCode = "FIN01",
+                DeptName = "Treasury",
+                CounterpartyCode = "C-TEST",
+                CounterpartyName = "Test",
+                Summary = "Taipei Nov 30 23:30 debit",
+                Currency = "TWD",
+                LocalDebit = 100m,
+                LocalCredit = 0m,
+                CreatorName = "Admin",
+                ConfirmerName = "Admin"
+            });
+        await db.SaveChangesAsync();
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Company:TimeZone"] = "Asia/Taipei" })
+            .Build();
+
+        var controller = new DashboardController(db, fakeTp, config)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, "1"),
+                        new Claim(ClaimTypes.Role, "ADMIN")
+                    }, "Test"))
+                }
+            }
+        };
+
+        var actionResult = await controller.GetSummary();
+        var okResult = Assert.IsType<OkObjectResult>(actionResult);
+        var json = JsonSerializer.Serialize(okResult.Value);
+        using var doc = JsonDocument.Parse(json);
+        // 3 seeded current-month vouchers + 1 Taipei Dec 1 00:30 voucher = 4 distinct vouchers
+        Assert.Equal(4, doc.RootElement.GetProperty("ledgerEntries").GetInt32());
+    }
 }

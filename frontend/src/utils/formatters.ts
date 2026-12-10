@@ -65,3 +65,50 @@ export const formatDateTime = (value: string | Date, locale: string): string => 
     second: '2-digit',
   }).format(date);
 };
+
+export const formatQty = (
+  val: number | null | undefined,
+  locale: string,
+  maxFractionDigits = 4
+): string => {
+  if (val === null || val === undefined || Number.isNaN(val)) return '';
+  const rounded = Number(val.toFixed(maxFractionDigits));
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: maxFractionDigits,
+  }).format(Object.is(rounded, -0) ? 0 : rounded);
+};
+
+export const getBusinessTodayYmd = (
+  now: Date = new Date(),
+  timeZone: string = 'Asia/Taipei'
+): string => {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+  } catch {
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+};
+
+export const getBusinessMonthRange = (
+  now: Date = new Date(),
+  timeZone: string = 'Asia/Taipei'
+): { dateFrom: string; dateTo: string } => {
+  const ymd = getBusinessTodayYmd(now, timeZone);
+  const [yStr, mStr] = ymd.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const lastDay = new Date(y, m, 0).getDate();
+  return {
+    dateFrom: `${yStr}-${mStr}-01`,
+    dateTo: `${yStr}-${mStr}-${String(lastDay).padStart(2, '0')}`,
+  };
+};

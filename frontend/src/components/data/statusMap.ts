@@ -54,6 +54,7 @@ export const STATUS_MAP: Record<string, StatusConfig> = {
   // MRP & Ledger
   Shortage: { tone: 'danger', icon: 'warningAmber', i18nKey: 'status.Shortage' },
   Sufficient: { tone: 'success', icon: 'checkCircle', i18nKey: 'status.Sufficient' },
+  Ready: { tone: 'neutral', icon: 'checkCircle', i18nKey: 'status.Ready' },
   AutoPosted: { tone: 'info', icon: 'autoAwesome', i18nKey: 'ledger.autoBadge' },
 };
 

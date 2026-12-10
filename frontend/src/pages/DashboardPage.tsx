@@ -25,7 +25,8 @@ import { StatusPill } from '../components/data/StatusPill';
 import { DataTable, type DataTableColumn } from '../components/data/DataTable';
 import { EmptyState } from '../components/data/EmptyState';
 import { OnboardingQuestCard } from '../components/onboarding/OnboardingQuestCard';
-import { formatNumber } from '../utils/formatters';
+import { useOnboarding } from '../context/OnboardingContext';
+import { formatNumber, getBusinessMonthRange } from '../utils/formatters';
 import type { MenuItemDto, MrpShortageResponse, WorkOrder } from '../types/portal';
 
 interface DashboardSummary {
@@ -43,6 +44,7 @@ interface WorkOrderStatusCounts {
 
 export const DashboardPage: React.FC = () => {
   const { user, refreshUser } = useAuth();
+  const { hasQuestAccess, dismissed } = useOnboarding();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
@@ -250,7 +252,11 @@ export const DashboardPage: React.FC = () => {
           <CardContent>
             <EmptyState
               title={t('empty.workOrdersTitle')}
-              description={t('dashboard.emptyWorkOrdersHint')}
+              description={
+                hasQuestAccess && !dismissed
+                  ? t('dashboard.emptyWorkOrdersHint')
+                  : t('dashboard.emptyWorkOrdersHintGeneric')
+              }
             />
           </CardContent>
         </Card>
@@ -333,7 +339,13 @@ export const DashboardPage: React.FC = () => {
 
           {summary.ledgerEntries !== null && (
             <Card data-testid="kpi-ledger-card" data-tone="neutral">
-              <CardActionArea onClick={() => navigate('/ledger')} sx={{ height: '100%' }}>
+              <CardActionArea
+                onClick={() => {
+                  const { dateFrom, dateTo } = getBusinessMonthRange();
+                  navigate(`/ledger?dateFrom=${dateFrom}&dateTo=${dateTo}`);
+                }}
+                sx={{ height: '100%' }}
+              >
                 <CardContent>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
                     {t('dashboard.kpiLedgerVouchers')}

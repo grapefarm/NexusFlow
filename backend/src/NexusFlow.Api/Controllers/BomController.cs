@@ -107,7 +107,7 @@ public class BomController : ControllerBase
     /// <remarks>Returns 400 (<c>INVALID_QTY</c>) or 409 (<c>WO_OVER_COMPLETION</c>, <c>GL_COST_MISSING</c>, <c>BOM_CYCLE_DETECTED</c>, <c>DOC_NUMBER_CONFLICT</c>).</remarks>
     [HttpPost("work-orders/{id:int}/complete")]
     [ProducesResponseType(typeof(WorkOrderDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<WorkOrderDto>> CompleteWorkOrder(int id, [FromBody] CompleteWorkOrderRequest req)
@@ -115,10 +115,17 @@ public class BomController : ControllerBase
 
     private ActionResult<WorkOrderDto> ToActionResult(BomService.WorkOrderActionResult result)
     {
+        if (result.StatusCode == 400)
+        {
+            ModelState.AddModelError(
+                nameof(CompleteWorkOrderRequest.Qty),
+                result.ErrorMessage ?? "Completed quantity must be a positive whole number.");
+            return ValidationProblem(ModelState);
+        }
+
         return result.StatusCode switch
         {
             200 => Ok(result.WorkOrder),
-            400 => BadRequest(new { code = result.ErrorCode, message = result.ErrorMessage }),
             404 => NotFound(),
             409 => Conflict(new { code = result.ErrorCode, message = result.ErrorMessage, details = result.Details }),
             _ => StatusCode(result.StatusCode, new { code = result.ErrorCode, message = result.ErrorMessage })

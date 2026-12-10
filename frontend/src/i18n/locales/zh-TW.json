@@ -40,7 +40,7 @@
     "deptRole": "部門：{{department}} · 角色：{{role}}",
     "kpiFinishedSkus": "成品料號數 (BOM)",
     "kpiActiveWorkOrders": "進行中工單",
-    "kpiLedgerVouchers": "總帳分錄筆數",
+    "kpiLedgerVouchers": "本月傳票數",
     "kpiAuditEvents": "審計追蹤事件",
     "kpiMrpShortage": "MRP 缺料品項",
     "shortageErrorTooltip": "目前無法試算 MRP 缺料，請稍後再試。",
@@ -53,7 +53,8 @@
     "emptyWorkOrdersHint": "目前還沒有進行中工單，從上方的新手任務開始吧！",
     "emptyShortcutsHint": "尚無置頂捷徑。",
     "pinnedShortcuts": "個人置頂捷徑（依使用者儲存）",
-    "open": "開啟"
+    "open": "開啟",
+    "emptyWorkOrdersHintGeneric": "目前尚無營運資料，請從左側選單前往各業務模組開始作業。"
   },
   "onboarding": {
     "title": "新手引導任務",
@@ -169,7 +170,22 @@
       "Completed": "已完工",
       "Cancelled": "已作廢",
       "Closed": "已結案"
-    }
+    },
+    "woNotFound": "找不到指定的工單。",
+    "bomNotFound": "找不到指定的成品 BOM。",
+    "treeSearchPlaceholder": "搜尋料號或品名",
+    "clearSearch": "清除搜尋",
+    "treeMatches": "{{count}} 筆符合",
+    "expandAll": "全部展開",
+    "collapseAll": "全部收合",
+    "expandNode": "展開",
+    "collapseNode": "收合",
+    "recalculating": "正在重算 BOM 展開",
+    "treeColItemCode": "料號",
+    "treeColItemName": "品名",
+    "treeColQtyPerBatch": "每批用量",
+    "treeColUnit": "單位",
+    "treeColRequiredQty": "累計需求量"
   },
   "inventory": {
     "title": "即時庫存餘額總覽",
@@ -298,7 +314,14 @@
     "colShortage": "缺料量",
     "colSources": "需求來源",
     "sourceWo": "工單 {{orderNo}}：{{qty}}",
-    "sourceParent": "來自半成品 {{parentCode}} 缺量：{{qty}}"
+    "sourceParent": "來自半成品 {{parentCode}} 缺量：{{qty}}",
+    "readinessSummary": "{{ready}} / {{total}} 項物料已備齊",
+    "readinessAria": "備料準備度 {{ready}} / {{total}} 項",
+    "allReadyTitle": "全部物料已備齊",
+    "allReadyDesc": "目前現有庫存足以支應所選工單的全部淨需求。",
+    "goToInventory": "前往庫存查詢",
+    "colUnit": "單位",
+    "colStatus": "狀態"
   },
   "status": {
     "Planned": "已排程",
@@ -318,7 +341,8 @@
     "Deleted": "刪除",
     "Shortage": "缺料",
     "Sufficient": "充足",
-    "AutoPosted": "自動過帳"
+    "AutoPosted": "自動過帳",
+    "Ready": "已備齊"
   },
   "confirm": {
     "cancel": "取消",

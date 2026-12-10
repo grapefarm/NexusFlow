@@ -13,6 +13,15 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    port: 4175,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5088',
+        changeOrigin: true,
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

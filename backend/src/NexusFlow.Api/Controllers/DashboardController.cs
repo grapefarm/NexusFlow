@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NexusFlow.Api.Domain.Entities;
 using NexusFlow.Api.DTOs;
+using NexusFlow.Api.Infrastructure.Config;
 using NexusFlow.Api.Infrastructure.Data;
 
 namespace NexusFlow.Api.Controllers;
@@ -14,10 +15,17 @@ namespace NexusFlow.Api.Controllers;
 public class DashboardController : ControllerBase
 {
     private readonly NexusFlowDbContext _db;
+    private readonly TimeProvider _timeProvider;
+    private readonly TimeZoneInfo _companyTimeZone;
 
-    public DashboardController(NexusFlowDbContext db)
+    public DashboardController(
+        NexusFlowDbContext db,
+        TimeProvider? timeProvider = null,
+        IConfiguration? configuration = null)
     {
         _db = db;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        _companyTimeZone = CompanyTimeZoneProvider.Resolve(configuration);
     }
 
     [HttpGet("summary")]
@@ -27,6 +35,13 @@ public class DashboardController : ControllerBase
         var canViewBom = isAdmin || User.IsInRole("PLANNER");
         var canViewLedger = isAdmin || User.IsInRole("FINANCE");
 
+        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        var localNow = TimeZoneInfo.ConvertTimeFromUtc(utcNow, _companyTimeZone);
+        var localMonthStart = new DateTime(localNow.Year, localNow.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var localNextMonthStart = localMonthStart.AddMonths(1);
+        var utcMonthStart = TimeZoneInfo.ConvertTimeToUtc(localMonthStart, _companyTimeZone);
+        var utcNextMonthStart = TimeZoneInfo.ConvertTimeToUtc(localNextMonthStart, _companyTimeZone);
+
         int? finishedItems = canViewBom
             ? await _db.BomItems.CountAsync(i => i.ItemType == "Finished")
             : null;
@@ -34,7 +49,11 @@ public class DashboardController : ControllerBase
             ? await _db.WorkOrders.CountAsync(w => WorkOrderStatus.Active.Contains(w.Status))
             : null;
         int? ledgerEntries = canViewLedger
-            ? await _db.LedgerEntries.CountAsync()
+            ? await _db.LedgerEntries
+                .Where(e => e.VoucherDate >= utcMonthStart && e.VoucherDate < utcNextMonthStart)
+                .Select(e => e.VoucherNo)
+                .Distinct()
+                .CountAsync()
             : null;
         int? auditEvents = isAdmin
             ? await _db.AuditLogs.CountAsync()

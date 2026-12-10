@@ -40,7 +40,7 @@
     "deptRole": "部署：{{department}} · ロール：{{role}}",
     "kpiFinishedSkus": "製品SKU数 (BOM)",
     "kpiActiveWorkOrders": "進行中の製造指図",
-    "kpiLedgerVouchers": "元帳仕訳明細数",
+    "kpiLedgerVouchers": "当月伝票数",
     "kpiAuditEvents": "監査イベント数",
     "kpiMrpShortage": "MRP不足品目",
     "shortageErrorTooltip": "現在MRP不足数を計算できません。しばらくしてから再度お試しください。",
@@ -53,7 +53,8 @@
     "emptyWorkOrdersHint": "進行中の製造指図はまだありません。上のスタートガイドから始めましょう！",
     "emptyShortcutsHint": "ピン留めされたショートカットはありません。",
     "pinnedShortcuts": "ピン留めショートカット（ユーザー別保存）",
-    "open": "開く"
+    "open": "開く",
+    "emptyWorkOrdersHintGeneric": "現在の業務データはまだありません。左側のメニューから各業務画面へお進みください。"
   },
   "onboarding": {
     "title": "スタートガイド",
@@ -169,7 +170,22 @@
       "Completed": "完了",
       "Cancelled": "取消済",
       "Closed": "クローズ"
-    }
+    },
+    "woNotFound": "指定された製造指図が見つかりません。",
+    "bomNotFound": "指定された製品BOMが見つかりません。",
+    "treeSearchPlaceholder": "品目コード・品名で検索",
+    "clearSearch": "検索をクリア",
+    "treeMatches": "{{count}} 件一致",
+    "expandAll": "すべて展開",
+    "collapseAll": "すべて折りたたむ",
+    "expandNode": "展開",
+    "collapseNode": "折りたたむ",
+    "recalculating": "BOM展開を再計算中",
+    "treeColItemCode": "品目コード",
+    "treeColItemName": "品名",
+    "treeColQtyPerBatch": "基準所要量",
+    "treeColUnit": "単位",
+    "treeColRequiredQty": "累計所要量"
   },
   "inventory": {
     "title": "現在庫残高一覧",
@@ -298,7 +314,14 @@
     "colShortage": "不足数",
     "colSources": "所要元",
     "sourceWo": "指図 {{orderNo}}: {{qty}}",
-    "sourceParent": "半製品 {{parentCode}} 不足由来: {{qty}}"
+    "sourceParent": "半製品 {{parentCode}} 不足由来: {{qty}}",
+    "readinessSummary": "{{ready}} / {{total}} 品目が準備完了",
+    "readinessAria": "資材準備度 {{ready}} / {{total}} 品目",
+    "allReadyTitle": "すべての資材が準備完了です",
+    "allReadyDesc": "選択された製造指図の正味所要量はすべて手持ち在庫で充足しています。",
+    "goToInventory": "在庫照会へ",
+    "colUnit": "単位",
+    "colStatus": "ステータス"
   },
   "status": {
     "Planned": "計画済",
@@ -318,7 +341,8 @@
     "Deleted": "削除",
     "Shortage": "不足",
     "Sufficient": "充足",
-    "AutoPosted": "自動転記"
+    "AutoPosted": "自動転記",
+    "Ready": "準備完了"
   },
   "confirm": {
     "cancel": "キャンセル",
@@ -345,7 +369,7 @@
     "woClosed": "製造指図 {{woNo}} を完了締めしました。",
     "woIssued": "製造指図 {{woNo}} の資材を払い出しました。",
     "woCompleted": "製造指図 {{woNo}} を完成入庫しました。",
-    "woReceivedPartial": "{{woNo}} を {{qty}} 個入庫しました。",
+    "woReceivedPartial": "{{qty}} 個入庫しました（{{woNo}}）。",
     "rbacUpdated": "権限を更新しました。",
     "excelExported": "総勘定元帳を Excel 出力しました。",
     "close": "通知を閉じる"

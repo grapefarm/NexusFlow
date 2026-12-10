@@ -40,7 +40,7 @@
     "deptRole": "Department: {{department}} · Role: {{role}}",
     "kpiFinishedSkus": "Finished SKUs (BOM)",
     "kpiActiveWorkOrders": "Active Work Orders",
-    "kpiLedgerVouchers": "Ledger Entries",
+    "kpiLedgerVouchers": "Current Month Vouchers",
     "kpiAuditEvents": "Audit Trail Events",
     "kpiMrpShortage": "MRP Shortage Items",
     "shortageErrorTooltip": "Unable to calculate MRP shortages right now.",
@@ -53,7 +53,8 @@
     "emptyWorkOrdersHint": "No active work orders yet. Start from the onboarding quest above!",
     "emptyShortcutsHint": "No pinned shortcuts yet.",
     "pinnedShortcuts": "Pinned Quick Shortcuts (Persisted per User)",
-    "open": "Open"
+    "open": "Open",
+    "emptyWorkOrdersHintGeneric": "No operational activity recorded for the current period yet."
   },
   "onboarding": {
     "title": "Getting Started Quest",
@@ -169,7 +170,22 @@
       "Completed": "Completed",
       "Cancelled": "Cancelled",
       "Closed": "Closed"
-    }
+    },
+    "woNotFound": "Work order not found.",
+    "bomNotFound": "BOM item not found.",
+    "treeSearchPlaceholder": "Search item code or name",
+    "clearSearch": "Clear search",
+    "treeMatches": "{{count}} matches",
+    "expandAll": "Expand All",
+    "collapseAll": "Collapse All",
+    "expandNode": "Expand",
+    "collapseNode": "Collapse",
+    "recalculating": "Recalculating BOM explosion",
+    "treeColItemCode": "Item Code",
+    "treeColItemName": "Item Name",
+    "treeColQtyPerBatch": "Qty / Batch",
+    "treeColUnit": "Unit",
+    "treeColRequiredQty": "Required Qty"
   },
   "inventory": {
     "title": "Inventory On-Hand Balances",
@@ -298,7 +314,14 @@
     "colShortage": "Shortage",
     "colSources": "Demand Sources",
     "sourceWo": "{{orderNo}}: {{qty}}",
-    "sourceParent": "via {{parentCode}}: {{qty}}"
+    "sourceParent": "via {{parentCode}}: {{qty}}",
+    "readinessSummary": "{{ready}} / {{total}} items ready",
+    "readinessAria": "Material readiness {{ready}} of {{total}} items",
+    "allReadyTitle": "All Materials Ready",
+    "allReadyDesc": "Current on-hand stock covers all net requirements for the selected work orders.",
+    "goToInventory": "View Inventory",
+    "colUnit": "Unit",
+    "colStatus": "Status"
   },
   "status": {
     "Planned": "Planned",
@@ -318,7 +341,8 @@
     "Deleted": "Deleted",
     "Shortage": "Shortage",
     "Sufficient": "Sufficient",
-    "AutoPosted": "Auto-Posted"
+    "AutoPosted": "Auto-Posted",
+    "Ready": "Ready"
   },
   "confirm": {
     "cancel": "Cancel",
@@ -345,7 +369,7 @@
     "woClosed": "Work order {{woNo}} closed.",
     "woIssued": "Materials issued for {{woNo}}.",
     "woCompleted": "Work order {{woNo}} completed.",
-    "woReceivedPartial": "Received {{qty}} units for {{woNo}}.",
+    "woReceivedPartial": "Received {{qty}} units ({{woNo}}).",
     "rbacUpdated": "Permission updated.",
     "excelExported": "Ledger exported to Excel.",
     "close": "Close notification"
