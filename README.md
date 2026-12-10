@@ -106,7 +106,7 @@ cd frontend
 npm install
 npm run dev
 ```
-App URL: `http://localhost:5175`
+App URL: `http://localhost:5175` (Local `npm run dev` enables one-click demo login via `frontend/.env.development`; production builds keep `VITE_DEMO_MODE` disabled unless explicitly configured.)
 
 ### 3. Or Run Full Stack (Web + API + PostgreSQL 16) with Docker / Podman
 ```bash

@@ -371,4 +371,74 @@ describe('BomPage R4b', () => {
       expect(screen.getByText('Completed quantity must be a positive whole number.')).toBeInTheDocument();
     });
   });
+
+  it('fetches /bom/items and /bom/work-orders only once across search, drawer open/close, and status chip clicks', async () => {
+    await i18n.changeLanguage('en');
+    let itemsCount = 0;
+    let workOrdersCount = 0;
+
+    const wo = {
+      id: 31,
+      orderNo: 'WO-202612-0031',
+      bomItemId: 1,
+      itemCode: 'NX-SPK-PRO',
+      itemName: 'Nexus Smart Speaker Pro',
+      plannedQty: 20,
+      completedQty: 0,
+      plannedDate: '2026-12-10',
+      status: 'Planned',
+      notes: 'Fetch once test',
+      isFullyIssued: false,
+      createdAt: '2026-12-10T00:00:00Z',
+    };
+
+    server.use(
+      http.get('/api/bom/items', () => {
+        itemsCount += 1;
+        return HttpResponse.json(mockItems);
+      }),
+      http.get('/api/bom/work-orders', () => {
+        workOrdersCount += 1;
+        return HttpResponse.json([wo]);
+      }),
+      http.get('/api/bom/explode/:id', () => HttpResponse.json(makeExplosion(1, 120))),
+      http.get('/api/bom/items/:id/standard-cost', () =>
+        HttpResponse.json({ itemId: 1, standardCost: 50, currency: 'USD' })
+      )
+    );
+
+    renderBomPage('/bom');
+    await waitFor(() => {
+      expect(screen.getByText('WO-202612-0031')).toBeInTheDocument();
+    });
+    expect(itemsCount).toBe(1);
+    expect(workOrdersCount).toBe(1);
+
+    // 1. Change BOM tree search string
+    const searchInput = screen.getByPlaceholderText('Search item code or name');
+    fireEvent.change(searchInput, { target: { value: 'CAP' } });
+    await waitFor(() => {
+      expect(screen.getByTestId('bom-tree-match-count')).toBeInTheDocument();
+    });
+
+    // 2. Open Drawer and close Drawer
+    const woRow = screen.getByText('WO-202612-0031').closest('tr')!;
+    fireEvent.click(woRow);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Close panel' })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Close panel' })).not.toBeInTheDocument();
+    });
+
+    // 3. Click status filter chip
+    fireEvent.click(screen.getByRole('button', { name: /Planned \(1\)/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('location-search').textContent).toContain('status=Planned');
+    });
+
+    expect(itemsCount).toBe(1);
+    expect(workOrdersCount).toBe(1);
+  });
 });

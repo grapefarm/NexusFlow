@@ -7,6 +7,8 @@ import {
   TableHead,
   TableRow,
   Typography,
+  type SxProps,
+  type Theme,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { TableSkeleton } from '../feedback/TableSkeleton';
@@ -20,6 +22,8 @@ export interface DataTableColumn<T> {
   nowrap?: boolean;
   numeric?: boolean;
   code?: boolean;
+  stickyRight?: boolean;
+  cellSx?: SxProps<Theme>;
   render: (row: T, index: number) => React.ReactNode;
 }
 
@@ -69,10 +73,22 @@ export function DataTable<T>({
               <TableCell
                 key={col.key}
                 align={col.numeric ? 'right' : col.align ?? 'left'}
-                sx={{
-                  width: col.width,
-                  whiteSpace: col.nowrap || col.code || col.numeric ? 'nowrap' : undefined,
-                }}
+                sx={[
+                  {
+                    width: col.width,
+                    whiteSpace: col.nowrap || col.code || col.numeric ? 'nowrap' : undefined,
+                    ...(col.stickyRight
+                      ? {
+                          position: 'sticky',
+                          right: 0,
+                          zIndex: 3,
+                          backgroundColor: 'background.paper',
+                          boxShadow: (th) => `-4px 0 8px -4px ${th.palette.divider}`,
+                        }
+                      : {}),
+                  },
+                  ...(Array.isArray(col.cellSx) ? col.cellSx : col.cellSx ? [col.cellSx] : []),
+                ]}
               >
                 {col.header}
               </TableCell>
@@ -139,9 +155,21 @@ export function DataTable<T>({
                     <TableCell
                       key={col.key}
                       align={col.numeric ? 'right' : col.align ?? 'left'}
-                      sx={{
-                        whiteSpace: col.nowrap || col.code || col.numeric ? 'nowrap' : undefined,
-                      }}
+                      sx={[
+                        {
+                          whiteSpace: col.nowrap || col.code || col.numeric ? 'nowrap' : undefined,
+                          ...(col.stickyRight
+                            ? {
+                                position: 'sticky',
+                                right: 0,
+                                zIndex: 1,
+                                backgroundColor: 'background.paper',
+                                boxShadow: (th) => `-4px 0 8px -4px ${th.palette.divider}`,
+                              }
+                            : {}),
+                        },
+                        ...(Array.isArray(col.cellSx) ? col.cellSx : col.cellSx ? [col.cellSx] : []),
+                      ]}
                     >
                       {wrapped}
                     </TableCell>

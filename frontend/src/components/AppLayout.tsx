@@ -238,12 +238,14 @@ export const AppLayout: React.FC = () => {
             variant="dense"
             sx={{
               justifyContent: 'space-between',
+              gap: 1.5,
               minHeight: tokens.layout.topBar,
               height: tokens.layout.topBar,
               px: 2,
+              overflow: 'hidden',
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flexShrink: 1 }}>
               {isMobile && (
                 <IconButton
                   size="small"
@@ -254,12 +256,12 @@ export const AppLayout: React.FC = () => {
                   <MenuIcon fontSize="small" />
                 </IconButton>
               )}
-              <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 500 }}>
+              <Typography variant="body2" noWrap sx={{ color: 'text.secondary', fontWeight: 500 }}>
                 {currentMenuTitle}
               </Typography>
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flexShrink: 0 }}>
               {hasQuestAccess && dismissed && (
                 isCompactTopBar ? (
                   <Tooltip title={t('onboarding.openEntry')}>
@@ -331,6 +333,7 @@ export const AppLayout: React.FC = () => {
                   backgroundColor: 'neutral.100',
                   color: 'text.primary',
                   border: (th) => `1px solid ${th.palette.neutral[200]}`,
+                  maxWidth: isCompactTopBar ? 110 : undefined,
                 }}
               />
               <Typography
@@ -340,7 +343,7 @@ export const AppLayout: React.FC = () => {
                   fontWeight: 500,
                   color: 'text.primary',
                   display: { xs: 'none', sm: 'block' },
-                  maxWidth: { sm: 160, md: 220 },
+                  maxWidth: isCompactTopBar ? 110 : { sm: 160, md: 220 },
                 }}
               >
                 {user?.displayName}
@@ -364,6 +367,7 @@ export const AppLayout: React.FC = () => {
           sx={{
             p: 3,
             flexGrow: 1,
+            minWidth: 0,
             maxWidth: tokens.layout.contentMaxWidth,
             width: '100%',
             mx: 'auto',

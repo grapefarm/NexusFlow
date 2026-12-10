@@ -232,6 +232,15 @@ export const BomPage: React.FC = () => {
     }
   }, []);
 
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
+  const setSearchParamsRef = useRef(setSearchParams);
+  setSearchParamsRef.current = setSearchParams;
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const tRef = useRef(t);
+  tRef.current = t;
+
   useEffect(() => {
     api
       .get<BomItem[]>('/bom/items')
@@ -239,28 +248,29 @@ export const BomPage: React.FC = () => {
         setItems(res.data);
         if (res.data.length > 0 && !itemsInitializedRef.current) {
           itemsInitializedRef.current = true;
-          const bomIdParam = searchParams.get('bomId');
+          const curParams = searchParamsRef.current;
+          const bomIdParam = curParams.get('bomId');
           const parsedBomId = bomIdParam ? Number(bomIdParam) : null;
           let targetId = res.data[0].id;
           if (bomIdParam !== null) {
             if (parsedBomId && res.data.some((i) => i.id === parsedBomId)) {
               targetId = parsedBomId;
             } else {
-              toast.error(t('bom.bomNotFound'));
-              const nextParams = new URLSearchParams(searchParams);
+              toastRef.current.error(tRef.current('bom.bomNotFound'));
+              const nextParams = new URLSearchParams(curParams);
               nextParams.delete('bomId');
-              setSearchParams(nextParams, { replace: true });
+              setSearchParamsRef.current(nextParams, { replace: true });
             }
           }
           setSelectedItemId(targetId);
-          const qParam = Number(searchParams.get('qty'));
+          const qParam = Number(curParams.get('qty'));
           const initialQty = Number.isInteger(qParam) && qParam > 0 ? qParam : 120;
           loadExplosion(targetId, initialQty);
         }
       })
       .catch(() => {});
     loadWorkOrders();
-  }, [loadExplosion, loadWorkOrders, searchParams, setSearchParams, toast, t]);
+  }, [loadExplosion, loadWorkOrders]);
 
   // Debounced live recalculation when plannedQty changes
   const isFirstQtyRenderRef = useRef(true);
@@ -662,7 +672,13 @@ export const BomPage: React.FC = () => {
       key: 'sku',
       header: t('bom.sku'),
       render: (wo) => (
-        <Tooltip title={`${wo.itemCode} — ${wo.itemName}`}>
+        <Tooltip
+          title={
+            wo.notes
+              ? `${wo.itemCode} — ${wo.itemName} · ${wo.notes}`
+              : `${wo.itemCode} — ${wo.itemName}`
+          }
+        >
           <Box sx={{ maxWidth: 150 }}>
             <Typography
               variant="code"
@@ -704,6 +720,11 @@ export const BomPage: React.FC = () => {
     {
       key: 'notes',
       header: t('bom.notes'),
+      cellSx: {
+        '@media (max-width: 1100px)': {
+          display: 'none',
+        },
+      },
       render: (wo) => (
         <Tooltip title={wo.notes || ''}>
           <Typography
@@ -725,6 +746,7 @@ export const BomPage: React.FC = () => {
       header: t('bom.action'),
       align: 'right',
       nowrap: true,
+      stickyRight: true,
       render: (wo) => (
         <Stack
           direction="row"
