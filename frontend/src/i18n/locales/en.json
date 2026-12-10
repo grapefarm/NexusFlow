@@ -185,7 +185,8 @@
     "treeColItemName": "Item Name",
     "treeColQtyPerBatch": "Qty / Batch",
     "treeColUnit": "Unit",
-    "treeColRequiredQty": "Required Qty"
+    "treeColRequiredQty": "Required Qty",
+    "moreActions": "More actions"
   },
   "inventory": {
     "title": "Inventory On-Hand Balances",

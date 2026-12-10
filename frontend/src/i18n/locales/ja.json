@@ -185,7 +185,8 @@
     "treeColItemName": "品名",
     "treeColQtyPerBatch": "基準所要量",
     "treeColUnit": "単位",
-    "treeColRequiredQty": "累計所要量"
+    "treeColRequiredQty": "累計所要量",
+    "moreActions": "その他の操作"
   },
   "inventory": {
     "title": "現在庫残高一覧",

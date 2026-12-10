@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -440,5 +440,88 @@ describe('BomPage R4b', () => {
 
     expect(itemsCount).toBe(1);
     expect(workOrdersCount).toBe(1);
+  });
+
+  it('moves secondary actions into More actions menu below 1100px and renders cards below 600px', async () => {
+    await i18n.changeLanguage('en');
+
+    const plannedWo = {
+      id: 41,
+      orderNo: 'WO-202612-0041',
+      bomItemId: 1,
+      itemCode: 'NX-SPK-PRO',
+      itemName: 'Nexus Smart Speaker Pro',
+      plannedQty: 20,
+      completedQty: 5,
+      plannedDate: '2026-12-10',
+      status: 'Planned',
+      notes: 'Responsive test',
+      isFullyIssued: false,
+      createdAt: '2026-12-10T00:00:00Z',
+    };
+
+    server.use(
+      http.get('/api/bom/items', () => HttpResponse.json(mockItems)),
+      http.get('/api/bom/work-orders', () => HttpResponse.json([plannedWo])),
+      http.get('/api/bom/explode/:id', () => HttpResponse.json(makeExplosion(1, 120))),
+      http.get('/api/bom/items/:id/standard-cost', () =>
+        HttpResponse.json({ itemId: 1, standardCost: 50, currency: 'USD' })
+      )
+    );
+
+    const originalMatchMedia = window.matchMedia;
+    const mockWidth = (maxWidthToMatch: number) => {
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes(String(maxWidthToMatch)),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+    };
+
+    try {
+      // 1. < 1100px (900px): Cancel is inside "More actions" menu, Release stays primary
+      mockWidth(1099.95);
+      const { unmount } = renderBomPage('/bom');
+      await waitFor(() => {
+        expect(screen.getByText('WO-202612-0041')).toBeInTheDocument();
+      });
+      expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Release' })).toBeInTheDocument();
+      const moreBtn = screen.getByRole('button', { name: 'More actions' });
+      fireEvent.click(moreBtn);
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Cancel' })).toBeInTheDocument();
+      });
+      unmount();
+
+      // 2. <= 600px: renders card list instead of table, Enter opens Drawer
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes('1099.95') || query.includes('600px'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+      renderBomPage('/bom');
+      await waitFor(() => {
+        expect(screen.getByTestId('work-orders-card-list')).toBeInTheDocument();
+      });
+      const card = document.querySelector('[data-row-key="41"]') as HTMLElement;
+      expect(card).toBeTruthy();
+      fireEvent.keyDown(card, { key: 'Enter' });
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Close panel' })).toBeInTheDocument();
+      });
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

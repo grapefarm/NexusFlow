@@ -185,7 +185,8 @@
     "treeColItemName": "品名",
     "treeColQtyPerBatch": "每批用量",
     "treeColUnit": "單位",
-    "treeColRequiredQty": "累計需求量"
+    "treeColRequiredQty": "累計需求量",
+    "moreActions": "更多操作"
   },
   "inventory": {
     "title": "即時庫存餘額總覽",

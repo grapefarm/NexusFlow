@@ -22,6 +22,7 @@ import {
   TextField,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 import CalculateIcon from '@mui/icons-material/Calculate';
 import AddTaskIcon from '@mui/icons-material/AddTask';
@@ -36,6 +37,7 @@ import { DataTable, type DataTableColumn } from '../components/data/DataTable';
 import { EmptyState } from '../components/data/EmptyState';
 import { StatusPill } from '../components/data/StatusPill';
 import { BomTreeTable } from '../components/bom/BomTreeTable';
+import { WorkOrderActions } from '../components/bom/WorkOrderActions';
 import { WorkOrderDetailDrawer } from '../components/bom/WorkOrderDetailDrawer';
 import { useToast } from '../components/feedback/ToastProvider';
 import { useConfirm } from '../components/feedback/ConfirmProvider';
@@ -60,6 +62,8 @@ export const BomPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
   const confirm = useConfirm();
+  const isNarrowTable = useMediaQuery('(max-width: 1099.95px)');
+  const isCardLayout = useMediaQuery('(max-width: 600px)');
   const mrpCardRef = useRef<HTMLDivElement | null>(null);
   const mrpAutoTriggeredRef = useRef(false);
   const plannedQtyInputRef = useRef<HTMLInputElement | null>(null);
@@ -113,7 +117,7 @@ export const BomPage: React.FC = () => {
     } else if (prevSelectedWoIdRef.current !== null && lastOpenedWoIdRef.current !== null) {
       const restoreId = lastOpenedWoIdRef.current;
       requestAnimationFrame(() => {
-        const row = document.querySelector<HTMLElement>(`tr[data-row-key="${restoreId}"]`);
+        const row = document.querySelector<HTMLElement>(`[data-row-key="${restoreId}"]`);
         row?.focus();
       });
     }
@@ -154,7 +158,7 @@ export const BomPage: React.FC = () => {
     setSearchParams(params);
     if (restoreId !== null) {
       requestAnimationFrame(() => {
-        const row = document.querySelector<HTMLElement>(`tr[data-row-key="${restoreId}"]`);
+        const row = document.querySelector<HTMLElement>(`[data-row-key="${restoreId}"]`);
         row?.focus();
       });
     }
@@ -663,9 +667,16 @@ export const BomPage: React.FC = () => {
       header: t('bom.orderNo'),
       code: true,
       render: (wo) => (
-        <Typography variant="code" sx={{ fontWeight: 500, color: 'accent.600' }}>
-          {wo.orderNo}
-        </Typography>
+        <Box>
+          <Typography variant="code" sx={{ fontWeight: 500, color: 'accent.600', display: 'block' }}>
+            {wo.orderNo}
+          </Typography>
+          {isNarrowTable && (
+            <Box sx={{ mt: 0.5 }}>
+              <StatusPill status={wo.status} />
+            </Box>
+          )}
+        </Box>
       ),
     },
     {
@@ -679,7 +690,7 @@ export const BomPage: React.FC = () => {
               : `${wo.itemCode} — ${wo.itemName}`
           }
         >
-          <Box sx={{ maxWidth: 150 }}>
+          <Box sx={{ maxWidth: isNarrowTable ? 96 : 130 }}>
             <Typography
               variant="code"
               sx={{ display: 'block', whiteSpace: 'nowrap', fontWeight: 500 }}
@@ -705,144 +716,56 @@ export const BomPage: React.FC = () => {
     {
       key: 'progress',
       header: t('bom.progressCol'),
-      numeric: true,
+      align: 'right',
+      width: isNarrowTable ? 80 : 95,
+      cellSx: isNarrowTable ? { whiteSpace: 'normal', maxWidth: 80 } : undefined,
       render: (wo) => (
         <Typography variant="numeric" sx={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
           {wo.completedQty.toLocaleString(i18n.language)} / {wo.plannedQty.toLocaleString(i18n.language)}
         </Typography>
       ),
     },
-    {
-      key: 'status',
-      header: t('bom.status'),
-      render: (wo) => <StatusPill status={wo.status} />,
-    },
-    {
-      key: 'notes',
-      header: t('bom.notes'),
-      cellSx: {
-        '@media (max-width: 1100px)': {
-          display: 'none',
-        },
-      },
-      render: (wo) => (
-        <Tooltip title={wo.notes || ''}>
-          <Typography
-            variant="body2"
-            sx={{
-              maxWidth: 120,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {wo.notes}
-          </Typography>
-        </Tooltip>
-      ),
-    },
+    ...(!isNarrowTable
+      ? ([
+          {
+            key: 'status',
+            header: t('bom.status'),
+            render: (wo) => <StatusPill status={wo.status} />,
+          },
+          {
+            key: 'notes',
+            header: t('bom.notes'),
+            render: (wo) => (
+              <Tooltip title={wo.notes || ''}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    maxWidth: 100,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {wo.notes}
+                </Typography>
+              </Tooltip>
+            ),
+          },
+        ] as DataTableColumn<WorkOrder>[])
+      : []),
     {
       key: 'action',
       header: t('bom.action'),
       align: 'right',
       nowrap: true,
-      stickyRight: true,
       render: (wo) => (
-        <Stack
-          direction="row"
-          spacing={0.5}
-          justifyContent="flex-end"
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          {wo.status === 'Planned' && (
-            <>
-              <Button
-                size="small"
-                variant="contained"
-                onClick={() => handleTransitionStatus(wo, 'release')}
-                sx={{ whiteSpace: 'nowrap' }}
-              >
-                {t('bom.release')}
-              </Button>
-              <Button
-                size="small"
-                variant="text"
-                color="error"
-                onClick={() => handleTransitionStatus(wo, 'cancel')}
-                sx={{ whiteSpace: 'nowrap' }}
-              >
-                {t('bom.cancel')}
-              </Button>
-            </>
-          )}
-          {wo.status === 'Released' && (
-            <>
-              <Button
-                size="small"
-                variant="contained"
-                onClick={() => handleIssueMaterials(wo)}
-                sx={{ whiteSpace: 'nowrap' }}
-              >
-                {t('bom.issue')}
-              </Button>
-              <Button
-                size="small"
-                variant="text"
-                color="error"
-                onClick={() => handleTransitionStatus(wo, 'cancel')}
-                sx={{ whiteSpace: 'nowrap' }}
-              >
-                {t('bom.cancel')}
-              </Button>
-            </>
-          )}
-          {wo.status === 'InProgress' && !wo.isFullyIssued && (
-            <>
-              <Button
-                size="small"
-                variant="contained"
-                onClick={() => handleIssueMaterials(wo)}
-                sx={{ whiteSpace: 'nowrap' }}
-              >
-                {t('bom.issue')}
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => openCompleteDialog(wo)}
-                sx={{ whiteSpace: 'nowrap' }}
-              >
-                {t('bom.completeReceipt')}
-              </Button>
-            </>
-          )}
-          {wo.status === 'InProgress' && wo.isFullyIssued && (
-            <Button
-              size="small"
-              variant="contained"
-              onClick={() => openCompleteDialog(wo)}
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              {t('bom.completeReceipt')}
-            </Button>
-          )}
-          {wo.status === 'Completed' && (
-            <Button
-              size="small"
-              variant="contained"
-              onClick={() => handleTransitionStatus(wo, 'close')}
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              {t('bom.close')}
-            </Button>
-          )}
-          {(wo.status === 'Cancelled' || wo.status === 'Closed') && (
-            <Typography variant="caption" sx={{ color: 'neutral.500' }}>
-              —
-            </Typography>
-          )}
-        </Stack>
+        <WorkOrderActions
+          wo={wo}
+          compactActions={isNarrowTable}
+          onTransitionStatus={handleTransitionStatus}
+          onIssueMaterials={handleIssueMaterials}
+          onOpenComplete={openCompleteDialog}
+        />
       ),
     },
   ];
@@ -1093,12 +1016,105 @@ export const BomPage: React.FC = () => {
               actionLabel={t('bom.clearFilter')}
               onAction={() => setStatusFilterParam('all')}
             />
+          ) : isCardLayout ? (
+            <Stack spacing={1.5} data-testid="work-orders-card-list">
+              {filteredWorkOrders.map((wo) => {
+                const isActive =
+                  wo.status === 'Planned' || wo.status === 'Released' || wo.status === 'InProgress';
+                const pct =
+                  wo.plannedQty > 0
+                    ? Math.min(100, Math.round((wo.completedQty / wo.plannedQty) * 100))
+                    : 0;
+                return (
+                  <Card
+                    key={wo.id}
+                    variant="outlined"
+                    data-row-key={String(wo.id)}
+                    tabIndex={0}
+                    onClick={() => openWorkOrderDrawer(wo)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        openWorkOrderDrawer(wo);
+                      }
+                    }}
+                    sx={{
+                      cursor: 'pointer',
+                      '&:hover': { bgcolor: 'action.hover' },
+                      '&:focus-visible': {
+                        outline: '2px solid',
+                        outlineColor: 'accent.600',
+                        outlineOffset: -2,
+                      },
+                    }}
+                  >
+                    <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                      <Stack spacing={1}>
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
+                          <Stack direction="row" alignItems="center" gap={0.5} sx={{ minWidth: 0 }}>
+                            <Checkbox
+                              size="small"
+                              checked={selectedWoIds.includes(wo.id)}
+                              disabled={!isActive}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => e.stopPropagation()}
+                              onChange={() => toggleSelectWo(wo.id)}
+                              inputProps={{ 'aria-label': `select ${wo.orderNo}` }}
+                              sx={{ p: 0.5 }}
+                            />
+                            <Typography variant="code" sx={{ fontWeight: 500, color: 'accent.600' }}>
+                              {wo.orderNo}
+                            </Typography>
+                          </Stack>
+                          <StatusPill status={wo.status} />
+                        </Stack>
+
+                        <Box>
+                          <Typography variant="code" sx={{ display: 'block', fontWeight: 500 }}>
+                            {wo.itemCode}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                            {wo.itemName}
+                          </Typography>
+                        </Box>
+
+                        <Box>
+                          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
+                            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                              {t('bom.progressCol')}
+                            </Typography>
+                            <Typography variant="numeric" sx={{ fontWeight: 500 }}>
+                              {wo.completedQty.toLocaleString(i18n.language)} / {wo.plannedQty.toLocaleString(i18n.language)}
+                            </Typography>
+                          </Stack>
+                          <LinearProgress
+                            variant="determinate"
+                            value={pct}
+                            aria-label={`${wo.orderNo} ${t('bom.progressCol')}`}
+                            sx={{ height: 4, borderRadius: 2 }}
+                          />
+                        </Box>
+
+                        <WorkOrderActions
+                          wo={wo}
+                          compactActions={true}
+                          onTransitionStatus={handleTransitionStatus}
+                          onIssueMaterials={handleIssueMaterials}
+                          onOpenComplete={openCompleteDialog}
+                        />
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </Stack>
           ) : (
             <DataTable
               columns={workOrderColumns}
               rows={filteredWorkOrders}
               rowKey={(wo) => wo.id}
               onRowClick={(wo) => openWorkOrderDrawer(wo)}
+              tableSx={{ '& .MuiTableCell-root': { px: isNarrowTable ? 0.75 : 1.25 } }}
             />
           )}
         </CardContent>

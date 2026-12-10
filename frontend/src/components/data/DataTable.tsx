@@ -22,7 +22,6 @@ export interface DataTableColumn<T> {
   nowrap?: boolean;
   numeric?: boolean;
   code?: boolean;
-  stickyRight?: boolean;
   cellSx?: SxProps<Theme>;
   render: (row: T, index: number) => React.ReactNode;
 }
@@ -39,6 +38,7 @@ interface DataTableProps<T> {
   onEmptyAction?: () => void;
   maxHeight?: number | string;
   onRowClick?: (row: T, index: number) => void;
+  tableSx?: SxProps<Theme>;
 }
 
 export function DataTable<T>({
@@ -53,6 +53,7 @@ export function DataTable<T>({
   onEmptyAction,
   maxHeight,
   onRowClick,
+  tableSx,
 }: DataTableProps<T>) {
   const { t } = useTranslation();
   const showEmpty = !loading && rows.length === 0;
@@ -66,7 +67,7 @@ export function DataTable<T>({
         ...(maxHeight ? { maxHeight } : {}),
       }}
     >
-      <Table stickyHeader>
+      <Table stickyHeader sx={tableSx}>
         <TableHead>
           <TableRow>
             {columns.map((col) => (
@@ -77,15 +78,6 @@ export function DataTable<T>({
                   {
                     width: col.width,
                     whiteSpace: col.nowrap || col.code || col.numeric ? 'nowrap' : undefined,
-                    ...(col.stickyRight
-                      ? {
-                          position: 'sticky',
-                          right: 0,
-                          zIndex: 3,
-                          backgroundColor: 'background.paper',
-                          boxShadow: (th) => `-4px 0 8px -4px ${th.palette.divider}`,
-                        }
-                      : {}),
                   },
                   ...(Array.isArray(col.cellSx) ? col.cellSx : col.cellSx ? [col.cellSx] : []),
                 ]}
@@ -158,15 +150,6 @@ export function DataTable<T>({
                       sx={[
                         {
                           whiteSpace: col.nowrap || col.code || col.numeric ? 'nowrap' : undefined,
-                          ...(col.stickyRight
-                            ? {
-                                position: 'sticky',
-                                right: 0,
-                                zIndex: 1,
-                                backgroundColor: 'background.paper',
-                                boxShadow: (th) => `-4px 0 8px -4px ${th.palette.divider}`,
-                              }
-                            : {}),
                         },
                         ...(Array.isArray(col.cellSx) ? col.cellSx : col.cellSx ? [col.cellSx] : []),
                       ]}
